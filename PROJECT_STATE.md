@@ -102,8 +102,8 @@ Sahip: *"şu an proje senin… her adımını düşünerek planla; %100 emin olm
 3. ~~M1 sim çekirdeği~~ → **KAPANDI** (kanıt: `CHANGELOG.md` [M1.0], `ROADMAP.md` M1 bloğu).
 4. ~~M2 render temeli ve kamera~~ → **KAPANDI** (kanıt: `CHANGELOG.md` [M2.0], `ROADMAP.md` M2 bloğu; A seçeneği onaylı, 2026-10-18).
 5. ~~M3 — Yol ağı~~ → **KAPANDI (tam kapanış 2026-10-18)**: sim + görsel katman `CHANGELOG.md` [M3.0]; Preact HUD göçü [M3.1]. Milestone kilitleri FR-PROG-002 (M7); imleç-bitişik tooltip M4'te (FR-UI-001 kapanışı). Ağırlıklı A* ve gerçek işe gidiş akışı M6'da.
-6. Playwright tarayıcı kurulumu (ağ izniyle) → ilk E2E koşusu; hedef cihaz (D-014) kare bütçe doğrulaması bu makineden bağımsız ölçülür.
-7. Başlangıç commit'i (sahip onayı): Türkçe `type: açıklama` biçimi; M0+M1+M2 tek noktadan.
+6. ~~Playwright tarayıcı kurulumu + ilk E2E~~ → **KAPANDI (2026-10-18)**: chromium 156 ikilileri indildi; `tests/e2e/road.spec.ts` 3 senaryo (sahne/HUD, fareyle yol çizimi, B tuşu) **3/3 GEÇTİ**; config'e `webServer` eklendi (otomatik dev sunucusu, reuse 5173). Hedef cihaz (D-014) ölçümü bu makineden bağımsız kalır (izlemede).
+7. ~~Başlangıç commit'i~~ → **KAPANDI (2026-10-18, sahibin "yokken her şeyi yap" yetkisiyle):** `6cf4deb` root-commit (65 dosya; yerel, push yok). Sonraki commit'ler de aynı yetkiyle yerel tutulur.
 
 ## 11. Devir notu (bir sonraki ajan için)
 

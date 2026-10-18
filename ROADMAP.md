@@ -20,23 +20,23 @@ Gereksinim kimlikleri: `REQUIREMENTS.md`. Mimari onaylandığı için kilometre 
 ## Dikey dilim kilometre taşları
 
 ### M0 — İskele · **KAPANDI (2026-10-18)**
-- Depo (git init; **commit sahibin onayı bekliyor**), Vite + TS strict, ESLint (flat config), katman denetimi (dependency-cruiser; 3 kural = ARCHITECTURE §3), Vitest, Playwright iskeleti, CI şablonu (`.github/workflows/ci.yml`).
+- Depo (git init; ~~commit sahibin onayı bekliyor~~ → **ilk commit `6cf4deb`, 2026-10-18**), Vite + TS strict, ESLint (flat config), katman denetimi (dependency-cruiser; 3 kural = ARCHITECTURE §3), Vitest, Playwright iskeleti, CI şablonu (`.github/workflows/ci.yml`).
 - `ASSETS_LICENSES.md` (8 devDependency lisansı, gerçek disk verisinden), `CHANGELOG.md`, `INTERFACES.md` (çekirdek API yüzeyi) açıldı.
 - IP denetimi betiği (`scripts/ip-check.mjs`; tarama gereci kendi dosyasını istisnalar — TESTING §6 gereci istisnası).
 - **Kapanış kanıtı (GERÇEK SONUÇ):** `npm run typecheck` exit 0 · `npm run lint` ESLint temiz + "no dependency violations (5 modules)" · `npm run test` 7/7 GEÇTİ · `npm run build` dist üretti (0.58 KB gzip; 15 MB bütçenin çok altında) · `npm run ip:check` IP_CHECK_OK · `vite preview` HTTP 200 + başlık eşleşti; süreç PID ile durduruldu, port 4173 serbest.
-- **E2E: ÇALIŞTIRILMADI** — Playwright tarayıcı ikilileri indirilmedi (kurulum gerektiriyor; yapılınca ilk iş budur).
+- **E2E: ~~ÇALIŞTIRILMADI~~ → M3.1 sonunda kuruldu ve koşuldu** (chromium indirildi; 3/3 GEÇTİ).
 - Yerel README/AGENTS (sim, render, ui, persistence) bilinçli yok: modüller oluşunca eklenir (ARCHITECTURE §12).
 
 ### M1 — Sim çekirdeği · **KAPANDI (2026-10-18)**
 - PRNG (xoshiro128**, mix32 tohumlu), FNV-1a 64 durum hash'i, sabit adım + takvim (gün/saat/dönem), komut kuyruğu + paylaşımlı saf doğrulama (D-013), kanonik serileştirme + snapshot, Worker + `SimClient` (D-011 Transferable ArrayBuffer). (FR-TIME-001, NFR-DET-001)
 - **Kapanış kanıtı (GERÇEK SONUÇ):** typecheck exit 0 · lint temiz (depcruise 15 modül, 0 ihlal) · test **35/35 GEÇTİ** · **altın-seed:** seed 42 + SET_SPEED 2 + 900 tick → hash `33ac916964e5046d` (tekrar koşusu birebir; komut duyarlılığı testli) · ölçüm: sim 0,00008 ms/tick, snapshot 0,0130 ms, hash 0,0080 ms (bütçe ≤1 ms — D-011 eşiği, fazlaca altında) · build → index 1,86 KB + simWorker 3,37 KB · tarayıcı kanıtı: gerçek DOM "M1 sim canlı: tick=900, gün=2, dönem=1, hash=f6cbbf9f" (SimClient ana iş parçığında snapshot okudu; süreç durduruldu, port serbest).
-- E2E hâlâ ÇALIŞTIRILMADI (Playwright ikilileri inmedi); tarayıcı kanıtı OpenCode browser sekmesiyle sağlandı.
+- E2E hâlâ ÇALIŞTIRILMADI (Playwright ikilileri inmedi); tarayıcı kanıtı OpenCode browser sekmesiyle sağlandı. → **M3.1 sonunda kuruldu: 3/3 GEÇTİ.**
 - Açık iş (M2'ye nakledildi): rng durumunun serileştirmeye alınması (kayıt/yükleme tam determinizmi), M2 snapshot alıcısı olarak hash doğrulaması.
 
 ### M2 — Render temeli ve kamera · **KAPANDI (2026-10-18)**
 - three.js 0.186 (D-018; lisans kaydı önceden), sRGB+ACESFilmic, tek Güneş 2048 gölge + gün/gece döngüsü, seed'li deterministik arazi (FR-MAP-001; sim ana rng'sinden bağımsız izole akış), arazi mesh (vertex color + grid), orbit kamera (FR-CAM-001; sağ tuş döndürme/pan/zoom/WASD; sönümlü; orbit matematik testli), dev HUD (NFR-OBS-001), pacer (1× = 1 tick/100 ms; kare başına 12 tick üst sınırı), SET_SPEED klavye komutları (Space/1/2/3). Katman kuralları M2 gerçeklikleriyle genişletildi (ARCHITECTURE §3).
 - **Kapanış kanıtı (GERÇEK SONUÇ):** typecheck exit 0 · lint temiz (depcruise 26 modül, 0 ihlal) · test **54/54 GEÇTİ** · build: simWorker 3,41 kB + index 543 kB (gzip 137 kB; 15 MB bütçe ~%1) · tarayıcı kanıtı: canvas boyandı, HUD canlı (tick 331, saat 08:49; Space komutuyla hız ×0; fps 240, kare 4,15 ms; arazi + gökyüzü ekran görüntüsü), süreç durduruldu, port serbest.
-- Sahte açıklar: SSAO/FXAA ölçümü M3'e (sahne boşken anlamsız); "4×4 harita" çıkışı arazi testiyle (4..256 karo aralığı) ve görsel 8×8 dev haritayla karşılandı; E2E hâlâ ÇALIŞTIRILMADI (Playwright tarayıcı ikilileri inmedi).
+- Sahte açıklar: SSAO/FXAA ölçümü M3'e (sahne boşken anlamsız); "4×4 harita" çıkışı arazi testiyle (4..256 karo aralığı) ve görsel 8×8 dev haritayla karşılandı; E2E hâlâ ÇALIŞTIRILMADI (Playwright tarayıcı ikilileri inmedi) → **M3.1 sonunda kuruldu**.
 
 ### M3 — Yol ağı · **KAPANDI (2026-10-18, tam kapanış M3.1)**
 - Düz/eğri yol, snap, ghost + maliyet + neden tooltip'i, Sokak/Cadde, kavşaklar, silme, A* ve akış modeli. (FR-ROAD-001/002/003/005, FR-UI-001 kısmen)

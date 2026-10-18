@@ -7,12 +7,14 @@ Biçim: Keep a Changelog tarzı; tarihler yereldir. Sürüm etiketleri ROADMAP k
 ### Eklendi
 - **Dev HUD'un Preact'e göçü (D-007 kapanışı):** `src/ui/devHud.ts` → `src/ui/devHud.tsx` — Preact bileşeni + `@preact/signals` sinyalleri; dış yüzey (`DevHud` arayüzü: element/update/setTool/setHint/dispose) değişmedi, `main.ts` bağlantısı dokunulmadı.
 - **Çalışma zamanı bağımlılıkları:** `preact 11.0.1` + `@preact/signals 2.11.3` (+ `@preact/signals-core 1.14.4` geçişli) — D-007 kararının gerçekleştirmesi; lisans kayıtları `ASSETS_LICENSES.md` §2'ye eklendi (hepsi MIT; kurulu package.json'dan okundu).
+- **İlk E2E zinciri:** Playwright chromium 156 ikilileri indildi (uzun bekleyen engel kapandı); `playwright.config.ts`'e `webServer` (otomatik `npm run dev -- --port 5173 --strictPort`, reuse), `tests/e2e/road.spec.ts` — sahne/HUD canlı, fareyle yol çizimi → kuyruk ipucu, B tuşu araç değişimi.
+- **İlk git commit (yerel, push yok — sahibin "yokken her şeyi yap" yetkisiyle):** `6cf4deb` root-commit, 65 dosya.
 - **tsconfig:** `jsx: react-jsx` + `jsxImportSource: preact` (JSX derlemesi TS/Vitest/Vite zincirinde).
 - **Metin güvenliği korunur:** ağdan/oyuncudan gelen metin asla innerHTML ile basılmaz, JSX metin düğümüdür.
 - **dependency-cruiser kuralı genişletildi (D-007 gerçekliği):** ui katmanına `node_modules/(preact|@preact)` izni (render/persistence bu izinle preact kullanmaz; sim/app yine kısıtlı).
 
 ### Doğrulama kanıtı (2026-10-18)
-`npm run typecheck` → exit 0 · `npm run lint` → ESLint 0 sorun + depcruise "no dependency violations (33 modules, 47 dependencies)" · `npm run test` → **98/98 GEÇTİ** · `npm run build` → simWorker 6,12 kB + index 573 kB (**gzip 148,19 kB**; 15 MB bütçenin ~%1,5'i; Preact göçü +21 kB) · tarayıcı kanıtı: HUD Preact bileşeninden canlı render (tick 422 · saat 11:15 · hız ×1 · fps 260,5 · kare 4,14 ms), sentetik PointerEvent çizimi → ipucu "komut kuyruğa alındı: sokak 8 hücre", sonlu açık; konsol 0 hata/uyarı; dev sunucusu PID 29456 ile durduruldu, port 5173 serbest.
+`npm run typecheck` → exit 0 · `npm run lint` → ESLint 0 sorun + depcruise "no dependency violations (33 modules, 47 dependencies)" · `npm run test` → **98/98 GEÇTİ** · `npm run build` → simWorker 6,12 kB + index 573 kB (**gzip 148,19 kB**; 15 MB bütçenin ~%1,5'i; Preact göçü +21 kB) · **`npm run e2e` → ilk koşu GERÇEK SONUÇ 3/3 GEÇTİ (2,6 sn; chromium headless, gerçek fare/klavye olayları)** · tarayıcı kanıtı: HUD Preact bileşeninden canlı render (tick 422 · saat 11:15 · hız ×1 · fps 260,5 · kare 4,14 ms), sentetik PointerEvent çizimi → ipucu "komut kuyruğa alındı: sokak 8 hücre"; konsol 0 hata/uyarı; dev sunucusu PID 29456 ile durduruldu, port 5173 serbest.
 
 ### Notlar ve sınırlar
 - Milestone kilitleri (isToolLocked benzeri) **FR-PROG-002 kapsamındadır (M7)**; M3'te gereksinim içermiyor — önceki "M3 kapanış işi" maddesi bu gerçeklikle düzeltildi.
