@@ -1,0 +1,108 @@
+# CHANGELOG.md
+
+Biçim: Keep a Changelog tarzı; tarihler yereldir. Sürüm etiketleri ROADMAP kilometre taşlarına bağdır.
+
+## [M3.1] — 2026-10-18
+
+### Eklendi
+- **Dev HUD'un Preact'e göçü (D-007 kapanışı):** `src/ui/devHud.ts` → `src/ui/devHud.tsx` — Preact bileşeni + `@preact/signals` sinyalleri; dış yüzey (`DevHud` arayüzü: element/update/setTool/setHint/dispose) değişmedi, `main.ts` bağlantısı dokunulmadı.
+- **Çalışma zamanı bağımlılıkları:** `preact 11.0.1` + `@preact/signals 2.11.3` (+ `@preact/signals-core 1.14.4` geçişli) — D-007 kararının gerçekleştirmesi; lisans kayıtları `ASSETS_LICENSES.md` §2'ye eklendi (hepsi MIT; kurulu package.json'dan okundu).
+- **tsconfig:** `jsx: react-jsx` + `jsxImportSource: preact` (JSX derlemesi TS/Vitest/Vite zincirinde).
+- **Metin güvenliği korunur:** ağdan/oyuncudan gelen metin asla innerHTML ile basılmaz, JSX metin düğümüdür.
+- **dependency-cruiser kuralı genişletildi (D-007 gerçekliği):** ui katmanına `node_modules/(preact|@preact)` izni (render/persistence bu izinle preact kullanmaz; sim/app yine kısıtlı).
+
+### Doğrulama kanıtı (2026-10-18)
+`npm run typecheck` → exit 0 · `npm run lint` → ESLint 0 sorun + depcruise "no dependency violations (33 modules, 47 dependencies)" · `npm run test` → **98/98 GEÇTİ** · `npm run build` → simWorker 6,12 kB + index 573 kB (**gzip 148,19 kB**; 15 MB bütçenin ~%1,5'i; Preact göçü +21 kB) · tarayıcı kanıtı: HUD Preact bileşeninden canlı render (tick 422 · saat 11:15 · hız ×1 · fps 260,5 · kare 4,14 ms), sentetik PointerEvent çizimi → ipucu "komut kuyruğa alındı: sokak 8 hücre", sonlu açık; konsol 0 hata/uyarı; dev sunucusu PID 29456 ile durduruldu, port 5173 serbest.
+
+### Notlar ve sınırlar
+- Milestone kilitleri (isToolLocked benzeri) **FR-PROG-002 kapsamındadır (M7)**; M3'te gereksinim içermiyor — önceki "M3 kapanış işi" maddesi bu gerçeklikle düzeltildi.
+- İmleç-bitişik ghost tooltip'i M4'te araç/parsel UX'iyle (FR-UI-001 kapanışı); M3'te sebep metni HUD ipucu satırında.
+- Rolldown "chunk >500 kB" uyarısı sürüyor (three.js tek paket; izlemede).
+
+## [M3.0] — 2026-10-18
+
+### Eklendi
+- **Yol komutları (INTERFACES §2 v0.3):** `BUILD_ROAD { cells, kind: 1|2 }` ve `REMOVE_ROAD { cells }`; paylaşımlı saf doğrulama `validateCommand(input, bounds?)` yol komutlarında fizik sınırlarını zorunlu kılar (`CommandBounds = { cellCount, maxRoadCells }`); sim otoriter uygulama `ROAD_BUILT`/`ROAD_CLEARED` olaylarıyla; retler kuyruğa girmez, olay günlüğüne düşer.
+- **Yol durumu ve serileştirme:** `SimState.roads: Uint8Array` (0 yok / 1 sokak / 2 cadde) + `tiles`; kanonik JSON'da base64 (tablolu kendi codec'i, btoa çatallanmasız); hash anahtar sırasına `tiles, roads` girdi — altın-seed yeniden kilitlendi: `935b792161b4b222` (gerekçeli şema değişikliği, test içine işlendi). `roadsVersion` sayaç snapshot'ta taşınır, hash'e girmez.
+- **Şebeke modeli (`src/sim/networks.ts`):** 4-komşu bağlantı bileşenleri, kavşak tespiti (komşu derece ≥3, sabit komşu sırası), yol kapasiteleri (sokak 200 / cadde 700; tedbirî, M6 ölçeklemesinde sınar), tıkanıklık hız formülü `1/(1+K·aşım)` ve eşit ağırlıklı BFS en kısa rota (githubsız: her döndürme deterministik).
+- **Yol görselleştirme (`src/render/roads.ts`):** yol dörtgenleri arazi mesh'inin aynı köşe düğüm yüksekliklerini paylaşır — eğimde tam oturum, hücre arası boşluksuz şerit; cadde beyaz kesikli orta şerit; `roadsVersion` değişince tek geçişte yeniden kurulum, eski geometri dispose edilir.
+- **Araçlar (`src/app/roadTool.ts` + `main.ts` bağlantısı):** fare ile L-yolu (yatay-önce) sürükleme çizimi; K sokak / B cadde / X silme + Tab döngüsü; ghost önizleme doğruluk rengiyle + HUD ipucu satırında kural sebep metni (FR-UI-001 "neden" yarısı); pointer capture best-effort.
+- Dev harita 8→16 (`MAP_TILES`; M4'te kilitlenir); `MAX_ROAD_CELLS=512`.
+
+### Doğrulama kanıtı (2026-10-18)
+`npm run typecheck` → exit 0 · `npm run lint` → ESLint 0 sorun + depcruise "no dependency violations (29 modules, 41 dependencies)" · `npm run test` → **98/98 GEÇTİ** (kurallar, şebeke, yol komutları, worker yol akışı, araç mantığı testleri dâhil) · `npm run build` → simWorker 6,12 kB + index 552 kB (**gzip 139,98 kB**; 15 MB bütçenin ~%1'i) · tarayıcı kanıtı: fare sürüklemesiyle "komut kuyruğa alındı: sokak 11 hücre / cadde 7-9 hücre", X ile "silme 1 hücre" ve boşluk görüntüsü, K/B/X + Tab araç geçişleri HUD'da; gündüz karede yol şeridi + orta şerit ekran görüntüsü; konsol 0 hata/uyarı; süreç PID ile durduruldu, port 5173 serbest.
+
+### Notlar ve sınırlar
+- ~~M3 kapanış işi: dev HUD'un Preact'e göçü~~ → **[M3.1]'de kapandı** (2026-10-18); milestone kilit denetimi FR-PROG-002 (M7) kapsamına alındı; imleç-bitişik tooltip M4'e nakledildi.
+- Ağırlıklı A* rotalama ve gerçek işe gidiş akışı M6'da; M3 formülleri taban hazır.
+- Rolldown "chunk >500 kB" uyarısı sürüyor (three.js tek paket; 15 MB bütçe, izlemede).
+- E2E hâlâ **ÇALIŞTIRILMADI** (Playwright tarayıcı ikilileri inmedi; ağ kurulum izni bekleniyor).
+
+### Düzeltmeler (geliştirme sırasında)
+- Yol kutu-slab arazi yükseklik ortalaması tepelerde yüzüyordu; önce üçgen-birebir merkez formülü, sonra kök çözüm: düğüm-paylaşımlı dörtgen şerit mimarisi (görsel kanıtla doğrulandı).
+- `RoadGhost.show` imza/tanım uyuşmazlığı, ölu `CommandRequest`/`CommandValidation` tipleri ve sim.test'te "BUILD_ROAD=bilinmeyen komut" fikstürü M3 gerçekliklerine uyarlandı.
+
+## [M2.0] — 2026-10-18
+
+### Eklendi
+- **Kayıt/yükleme tam determinizmi:** rng durumu serileştirmenin parçası oldu (INTERFACES §3); altın-seed yeniden kilitlendi: `9ac0b540665fff31` (gerekçeli şema değişikliği, test içine işlendi).
+- **three.js 0.186.1 (MIT) + @types/three 0.186.0** — D-018; eklemeden önce `ASSETS_LICENSES.md` §2 satırı + DECISIONS gerekçesi girildi (AGENTS §7 sırası).
+- **Render katmanı:**`scene.ts` (WebGL2, sRGB + ACESFilmic, gökyüzü/sis), `lighting.ts` (tek Güneş 2048 gölge + hemi/ambient; gün/gece döngüsü), `mapMesh.ts` (seed'li arazi mesh; vertex color + grid çizgileri), `cameraController.ts` + `orbitMath.ts` (orbit: sağ tuş döndürme, orta/Shift pan, tekerlek zoom, WASD/ok; sönümlü; matematik unit testli).
+- **Seed'li arazi üreticisi:** `src/sim/terrain.ts` — sim ana rng'sine dokunmayan izole akışlı deterministik value-noise.
+- **Zamanlama:** `src/app/pacer.ts` — hız temelli tick bütçesi (1× = 1 tick/100 ms), kare başına 12 tick üst sınır (spiral engel).
+- **Boot akışı:** `main.ts` — Worker sim başlatma, arazi, ışık, kamera, rAF döngüsü; SET_SPEED kısayolları (Space duraklat/devam; 1/2/3 hız).
+- **Geliştirici HUD (NFR-OBS-001):** `src/ui/devHud.ts` — tick/saat/gün/dönem/hız + fps + kare ms + sim adım ms.
+- Katman kuralları M2 gerçekliklerine genişletildi (render izni three.js; render/ui kardeşlik; app→sim yalnız arazi) — ARCHITECTURE §3 tablosu ile birebir; `src/sim/AGENTS.md`, `src/render/AGENTS.md` yerel kuralları yazıldı.
+
+### Doğrulama kanıtı (2026-10-18)
+`npm run typecheck` → exit 0 · `npm run lint` → ESLint 0 sorun + depcruise "no dependency violations (26 modules, 29 dependencies)" · `npm run test` → **54/54 GEÇTİ** (terrain/pacer/orbit tests dâhil) · `npm run build` → simWorker 3,41 kB + index 543 kB (**gzip 137 kB**; 15 MB bütçenin ~%1'i) · tarayıcı kanıtı (gerçek önizleme): canvas boyandı, HUD "tick 164 → 331 · saat 04:22 → 08:49 · hız ×1 → Space ile ×0", **fps 240 (kare 4,15-4,17 ms)**, sim adım ölçümü HUD'da 0,0204 ms; ekran görüntüsü + programatik wheel/keyboard olaylarıyla doğrulama; süreç PID ile durduruldu, port 4173 serbest.
+
+### Notlar ve sınırlar
+- Rolldown "chunk >500 kB" uyarısı: three.js tek pakette; ağır içerik M3+ sürerken code-split/değerveli shake penceresi izlenir (bütçe 15 MB).
+- SSAO/FXAA ölçümü M2'de anlamsız (sahne boş): M3'e ertelendi; DESIGN_LANGUAGE'daki sıra korunuyor.
+- FPS 240 test ortamı GPU'sundan; hedef cihaz profili (D-014) ölçümü Playwright kurulumundan sonra ya da sahibin cihazında doğrulanır.
+- Playwright tarayıcı ikilileri hâlâ inmedi → `npm run e2e` **ÇALIŞTIRILMADI**.
+- "4×4 harita" çıkışı: MAP_TILES=8 görsel dev haritayla koşuldu; arazi üreticisi 4×4 → 256×256 aralığını testli dölge.
+
+### Düzeltmeler (geliştirme sırasında)
+- `Snapshot.speed` alanı tipi `number` → `SpeedSetting` (pacer tip güvenliği).
+- M1'den taşınan düzeltmeler: ret edilen komutların olay günlüğüne düşmesi; worker `requireSim` hata mesajı düzeltildi.
+
+## [M1.0] — 2026-10-18
+
+### Eklendi
+- **Sim çekirdeği (M1):** xoshiro128** PRNG (`src/core/prng.ts`, mix32 zincirli tohumlama), FNV-1a 64 hash (`src/core/hash.ts`), paylaşımlı saf doğrulama (`src/core/rules.ts`, D-013); sim durumu + takvim (`src/sim`), adım motoru + komut kuyruğu (`step.ts`), kanonik serileştirme + snapshot (`serialize.ts`).
+- **Worker akışı:** `src/worker/simWorker.ts` (INIT/ENQUEUE/STEP_N; snapshot'ta Transferable ArrayBuffer taşıma) + `src/worker/simClient.ts` (ana iş parçacığı istemcisi; id eşleşmeli istek-yanıt).
+- **Komut şeması v1:** SET_SPEED (speed 0..3); ret kodları `bad_shape | unknown_command | bad_payload`; kuyruk sınırı 256; retler olay günlüğüne de düşer.
+- **app bağlantısı:** `main.ts` sim'i worker'da başlatıp 900 tick ilerletip snapshot'ı sayfada gösterir.
+- Testler: PRNG determinizmi/aralık, FNV standart vektörleri, sim determinizmi + kayıt/yükleme turu + ret + kuyruk sınırı + takvim, **altın-seed testi** (seed 42 + SET_SPEED 2 + 900 tick → `33ac916964e5046d`), worker mesaj akışı (transfer listesi referans denetimi dâhil), performans bütçeleri.
+
+### Doğrulama kanıtı (2026-10-18)
+`npm run typecheck` → exit 0 · `npm run lint` → ESLint 0 sorun + depcruise "no dependency violations (15 modules, 12 dependencies)" · `npm run test` → **35/35 GEÇTİ** (7 dosya) · performans (ölçüm): sim adımı 0,00008 ms/tick (5000 tick; bütçe ≤1), snapshot 0,0130 ms/çağrı, hash 0,0080 ms/çağrı (bütçe ≤1, D-011) · `npm run build` → dist (index 1,86 KB + simWorker 3,37 KB; gzip toplam ~1,2 KB) · tarayıcı kanıtı: `vite preview` açık sekmede gerçek DOM çıktısı "M1 sim canlı: tick=900, gün=2, dönem=1, hash=f6cbbf9f" okundu (SimClient ana iş parçığında snapshot'ı aldı); süreç durduruldu, port 4173 serbest.
+
+### Düzeltmeler (geliştirme sırasında)
+- Ret edilen komutlar kuyruğa girmeden yalnız çağrı dönüşünde kalıyordu; retlerin olay günlüğüne de düşmesi sağlandı (explain geçmişi korundu).
+- PRNG `nextU32` sonuc zincirinde düzeltme (rotl·9 çarpım sırası) — ilk koşuda yakalandı, altın test geçmeden önce.
+
+### Bilinen sınırlar
+- rng durumu yalnız bellek içi; serileştirmeye M2'de alınacak (kayıt/yükleme tam determinizmi için şart) — INTERFACES §3 işaretli.
+- Playwright tarayıcıları hâlâ indirilmedi → `npm run e2e` **ÇALIŞTIRILMADI**; M1 tarayıcı kanıtı OpenCode browser sekmesiyle (headless-preview) sağlandı.
+
+## [M0.0] — 2026-10-18
+
+### Eklendi
+- **Belge seti tamamlandı (12/12):** önceki oturumdan iletilen 6 belge diske yazıldı; eksik 6 belge (AGENTS, SYSTEM_SPEC, REQUIREMENTS, DESIGN_LANGUAGE, AI_DEVELOPMENT, README) ajanca, sahibin yetki devriyle sıfırdan yazıldı.
+- **Karar zinciri kapatıldı:** D-002 fazlı online, D-007 Preact + signals, D-011 Transferable ArrayBuffer, D-013 ghost doğrulama, D-014 hedef cihaz profili, D-015 M/MVP etiket kuralı, D-016 dil kuralı, D-017 paket yöneticisi npm.
+- **M0 iskele:** Vite + TypeScript strict + ESLint (flat) + dependency-cruiser katman kuralları + Vitest + Playwright iskeleti + `scripts/ip-check.mjs` (IP tarama) + CI şablonu (`.github/workflows/ci.yml`).
+- **İlk çekirdek modül:** `src/core` (clamp, mix32) + ilk birim test 7 kontrol.
+- `ASSETS_LICENSES.md` lisans defteri açıldı (8 devDependency lisansı gerçek veriden).
+
+### Doğrulama kanıtı (2026-10-18)
+`npm run typecheck` → exit 0 · `npm run lint` → ESLint temiz + depcruise "no dependency violations (5 modules)" · `npm run test` → 7/7 GEÇTİ · `npm run build` → dist üretti (ilk paket 0.58 KB gzip) · `npm run ip:check` → IP_CHECK_OK · `vite preview` HTTP 200 + başlık eşleşti; süreç PID ile durduruldu, port 4173 serbest.
+
+### Düzeltmeler (geliştirme sırasında)
+- ESLint flat config'e Node genel tanımı eklendi (`.cjs`/`.mjs` için).
+- `ip-check` tarama gereci kendi dosyasını hariç tutacak şekilde istisnalandı (yasak listeyi içermek zorunda olduğu için).
+
+### Bilinen engel
+- Playwright tarayıcıları indirilmedi → `npm run e2e` bu makinede koşulamadı (**ÇALIŞTIRILMADI**; kurulum yapılınca ilk iş budur).

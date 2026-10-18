@@ -1,0 +1,123 @@
+/**
+ * Adım motoru (M1) — tick sırası SYSTEM_SPEC §1'in ilk dört satırına uyum:
+ * komut kuyruğu → zaman ilerlemesi. M2'ye ağ/sistem sırası eklenir; bu dosya
+ * bölünmeden büyütülmemeli (satır bütçesi AGENTS §4).
+ */
+
+import { validateCommand, type CommandBounds, type ValidatedCommand } from "../core/rules";
+import { ROAD_NONE } from "../sim-api/commands";
+import type { CommandRejection } from "../sim-api/commands";
+import { MAX_PENDING_COMMANDS, MAX_ROAD_CELLS } from "../sim-api/config";
+import type { SimEvent, SimState } from "./state";
+
+export interface EnqueueResult {
+  readonly accepted: number;
+  readonly rejections: CommandRejection[];
+}
+
+/** Yol komutlarının fizik sınırları; harita kenarı durumdan, kalan sabittir. */
+function boundsOf(state: SimState): CommandBounds {
+  return { cellCount: state.tiles * state.tiles, maxRoadCells: MAX_ROAD_CELLS };
+}
+
+/** Komutları kuyruğa alır; sim nihai doğrulamayı adım başında yeniden yapar.
+ *  Ret edilen her komut ayrıca olay günlüğüne düşer (explain geçmişi korunur). */
+export function applyCommands(state: SimState, inputs: unknown[]): EnqueueResult {
+  const rejections: CommandRejection[] = [];
+  let accepted = 0;
+  for (const input of inputs) {
+    const room = state.pending.length < MAX_PENDING_COMMANDS;
+    if (!room) {
+      rejections.push(rejectOf(input, "bad_shape", "komut kuyruğu dolu (256)"));
+      logRejection(state, "bad_shape", "komut kuyruğu dolu (256)");
+      continue;
+    }
+    const validated = validateCommand(input, boundsOf(state));
+    if (!validated.ok) {
+      rejections.push({
+        commandId: validated.commandId,
+        code: validated.code,
+        detail: validated.detail
+      });
+      logRejection(state, validated.code, `${validated.commandId}: ${validated.detail}`);
+      continue;
+    }
+    state.pending.push(validated.command);
+    accepted++;
+  }
+  return { accepted, rejections };
+}
+
+function logRejection(state: SimState, code: CommandRejection["code"], detail: string): void {
+  state.events.push({ tick: state.tick, kind: "COMMAND_REJECTED", detail: `${code} ${detail}` });
+}
+
+function rejectOf(input: unknown, code: CommandRejection["code"], detail: string): CommandRejection {
+  const id = typeof input === "object" && input !== null && typeof (input as { id?: unknown }).id === "string"
+    ? (input as { id: string }).id
+    : "?";
+  return { commandId: id, code, detail };
+}
+
+/** ticks kadar sabit adım ilerletir; sim yalnız burada mutasyona uğrar. */
+export function stepSim(state: SimState, ticks: number): void {
+  for (let i = 0; i < ticks; i++) {
+    const queue = state.pending;
+    state.pending = [];
+    for (const command of queue) {
+      const revalidated = validateCommand(command, boundsOf(state));
+      if (!revalidated.ok) {
+        pushEvent(state, "COMMAND_REJECTED", `${revalidated.commandId}: ${revalidated.code} ${revalidated.detail}`);
+        continue;
+      }
+      executeCommand(state, revalidated.command);
+    }
+    state.tick += 1;
+  }
+}
+
+function executeCommand(state: SimState, command: ValidatedCommand): void {
+  switch (command.type) {
+    case "SET_SPEED":
+      state.speed = command.payload.speed;
+      pushEvent(state, "SPEED_SET", `hız=${command.payload.speed}`);
+      state.applied += 1;
+      break;
+    case "BUILD_ROAD": {
+      const cells = command.payload.cells;
+      let changed = 0;
+      for (const cell of cells) {
+        if (state.roads[cell] !== command.payload.kind) {
+          state.roads[cell] = command.payload.kind;
+          changed += 1;
+        }
+      }
+      pushEvent(state, "ROAD_BUILT", `cells=${cells.length} changed=${changed} kind=${command.payload.kind}`);
+      if (changed > 0) {
+        state.roadsVersion += 1;
+      }
+      state.applied += 1;
+      break;
+    }
+    case "REMOVE_ROAD": {
+      const cells = command.payload.cells;
+      let cleared = 0;
+      for (const cell of cells) {
+        if (state.roads[cell] !== ROAD_NONE) {
+          state.roads[cell] = ROAD_NONE;
+          cleared += 1;
+        }
+      }
+      pushEvent(state, "ROAD_CLEARED", `cells=${cells.length} cleared=${cleared}`);
+      if (cleared > 0) {
+        state.roadsVersion += 1;
+      }
+      state.applied += 1;
+      break;
+    }
+  }
+}
+
+function pushEvent(state: SimState, kind: SimEvent["kind"], detail: string): void {
+  state.events.push({ tick: state.tick, kind, detail });
+}
