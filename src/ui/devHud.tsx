@@ -26,6 +26,8 @@ export interface DevHud {
   setTool(label: string): void;
   /** Ghost doğrulama/ipucu satırı (FR-UI-001: "neden" metni buradan). */
   setHint(hint: string): void;
+  /** M5 altyapı çip satırı: elektrik/su/çöp durumu. */
+  setInfra(text: string): void;
   dispose(): void;
 }
 
@@ -41,6 +43,7 @@ const dialValues = signal<DevHudValues>({
 });
 const toolLine = signal("");
 const hintLine = signal("");
+const infraLine = signal("");
 
 const HUD_CSS =
   "position:absolute;top:12px;left:12px;padding:10px 12px;border-radius:8px;" +
@@ -57,6 +60,8 @@ function Hud() {
         `fps ${values.fps.toFixed(1)} · kare ${values.frameMs.toFixed(2)} ms\n` +
         `sim adım ${values.simMs.toFixed(4)} ms\n`}
       <span class="hud-tool">{toolLine.value}</span>
+      {"\n"}
+      <span class="hud-infra">{infraLine.value}</span>
       {"\n"}
       <span class="hud-hint">{hintLine.value}</span>
     </pre>
@@ -82,6 +87,7 @@ export function createDevHud(parent: HTMLElement): DevHud {
   styleTag.textContent =
     ".hud-block{margin:0}" +
     ".hud-tool{display:block;color:#9fd0ff;min-height:1.7em}" +
+    ".hud-infra{display:block;color:#ffd98c;min-height:1.7em}" +
     ".hud-hint{display:block;color:#c8d4b8;min-height:1.7em}";
   element.appendChild(styleTag);
 
@@ -99,6 +105,9 @@ export function createDevHud(parent: HTMLElement): DevHud {
     },
     setHint(hint: string): void {
       hintLine.value = hint;
+    },
+    setInfra(text: string): void {
+      infraLine.value = text;
     },
     dispose(): void {
       render(null, mount);

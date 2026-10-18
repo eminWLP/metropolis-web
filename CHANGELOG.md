@@ -2,6 +2,26 @@
 
 Biçim: Keep a Changelog tarzı; tarihler yereldir. Sürüm etiketleri ROADMAP kilometre taşlarına bağdır.
 
+## [M5.0] — 2026-10-18
+
+### Eklendi
+- **Hizmet/altyapı komut ailesi (INTERFACES §2 v0.5, D-023):** `BUILD_SERVICE { cells: [cell], kind: 1..8 }` — 1 polis istasyonu, 2 hastane, 3 itfaiye, 4 okul, 5 park, 6 elektrik santralı, 7 su pompası, 8 çöp deposu; yerleşim **tek hücre** (validateCommand: `hizmet yerleşimi tek hücre gerektirir: N`, `hizmet kind dış aralık: V`); applyCommands öncü politikası yol/zon/bina/hizmet dolgulu hücreyi kuyruğa sokmaz (`occupied`), yol-cepsiz hücre `no_road_access`; adım başında otoriter yeniden doğrulama. `BULLDOZE` hizmet tesisini de kaldırır; olaylar `SERVICE_BUILT (cell= kind=)` ve `SERVICE_REMOVED (cell=)`. Tesis demeti `[id, cell, kind]`; `serviceVersion`.
+- **Şebeke modeli (`src/sim/infrastructure.ts`, §8):** santral/pompa yokken kısıt yok; varken tüketici listesine giriş şartı **şarjlı yol-komşusu** (iletim aynı yol bileşeni içinde, BFS şarj dolaşımı); arz < talep iken ağırlık-sıralı kesinti `OUTAGE_PRIORITY {O:0, I:1, C:2, R:3}` + id artan; kesinti `power`/`water` haritasına 0 olarak işlenir; kapasiteler `POWER_PLANT_CAPACITY=60` / `WATER_PUMP_CAPACITY=60`, yükler `ELEC_LOAD`/`WATER_LOAD`. **Çöp pasoğu:** üretim `GARBAGE_PER_BUILDING {R:1, C:2, I:6, O:1}`/etkin bina/gün, depo kapasitesi 40, tampon `garbageBuffer` alt sınır 0. **Kapsama izokronu (kind 1..5):** BFS yol-adımı derinliği ≤ `SERVICE_COVER_RADIUS` (polis 3 / sağlık 4 / yangın 3 / eğitim 4 / park 2), türetilmiş ve hash'e girmez.
+- **Büyüme kapısı (§6 köprü):** `utilityServed` — santral/pompa varken elektrik/su kaydı olmayan bina doluluk (+1) ve seviye-yükselt atlanır; yokken (üretici yok) kısıt yok (yapay talep dönemi).
+- **Durum ve serileştirme:** `SimState.serviceCells/serviceBuildings/nextServiceId/serviceVersion/garbageBuffer/power/water`; kanonik anahtar sırası `…zones, serviceCells, serviceBuildings, nextServiceId, garbageBuffer, power, water, buildings…` — **altın-seed yeniden kilitlendi: `0dc32e7aeb4d7bca`** (şema büyümesi gerekçeli; iki bağımsız koşu birebir). Snapshot transfer listesi 3→6 (`bytes, roads, zones, serviceCells, power, water`); `power`/`water` hash öncesi `refreshInfrastructure` ile tazelenir (eski kayıt değeri düzelir).
+- **Görsel katman (`src/render/services.ts`):** 8 tesis türü kutu gövdesi (tür rengi + görüntü boyu tablodan), rozet işaretçileri — yol-cepsiz tesis kırmızı, santral varken elektriksiz bina sarı, pompa varken susuz bina mavi (D-024); serviceVersion/buildingsVersion kapılı rebuild, geometri dispose disiplini.
+- **Araç çubuğu 10→18 araç:** `service-police…service-garbage` Tab döngüsüne girdi; kısayollar P/H/F/E/O/G/W/J; `src/app/serviceTool.ts` (app-önizleme: `previewService` paylaşımlı `cellsRoadFronted` + snapshot dolgu testleri; bina hücreleri `buildingCellSet` önbelleğinden), `pointerTools` hizmet kategorisinde tek hücre üretimi, HUD `altyapı` çip satırı (`setInfra` — santral/pompa/karanlık/susuz/çöp sayıları), overlay'ler M7 info view dilimine ertelendi (D-024).
+
+### Doğrulama kanıtı (2026-10-18)
+`npm run typecheck` → exit 0 · `npm run lint` → ESLint 0 sorun + depcruise "no dependency violations (45 modules, 94 dependencies)" · `npm run test` → **127/127 GEÇTİ** (+ infrastructure 13: öncü ret/occupied/izokron derinlik/kesinti sırası/çöp pasoğu/büyüme kapısı/yıkım-sonrası kurulum; + rules BUILD_SERVICE şekil senaryoları) · `npm run build` → ok, 169 ms (Rolldown "chunk >500 kB" uyarısı sürüyor — izlemede) · **`npm run e2e` → 8/8 GEÇTİ (3,9 sn)**; service.spec 3 senaryo: altyapı çip satırı açılışta görünür (`altyapı: santral 0`), G kısayolu ile santral yol-cepli hücreye yerleşir (`komut kuyruğa alındı: elektrik santralı` → çipte `santral 1`), yol hücresine hizmet yerleşimi app-önizlemeden ret alır (`hizmet ret: yol taşıyor`); yarış disiplini: yol komutunun icra snapshot'ı beklenmeden tıklanan senaryo ipucu-yoklamasıyla beklenir. Belge doğrulaması: INTERFACES'teki M4 "25 gün golden" senaryo tanımının gerçek testle (seed 42 + SET_SPEED 2 + 900 tick = 1 oyun günü, boş harita) uyuşmadığı görüldü; §3 düzeltildi.
+
+### Notlar ve sınırlar
+- Hizmet kapsaması (polis/okul vb.) henüz seviye/terk eşiklerine bağlanmadı — M5'te bağlanan kapı yalnız elektrik/su; FR-SVC-001 kalan dilimi M6'ya.
+- Tesis yerleşme/bakım maliyetleri config'te duruyor, kasaya bağlı değil — M6 ekonomisi bağları.
+- Çöp birikiminin çevre cezası ve rozet kümeleme M6'da (§5 köprüsü); `GARBAGE_BADGE_THRESHOLD` şimdilik passif.
+- Rolldown "chunk >500 kB" uyarısı sürüyor (three.js tek paket; izlemede).
+- D-014 hedef cihaz FPS ölçümü gerçek cihazda bekliyor (izlemede).
+
 ## [M4.0] — 2026-10-18
 
 ### Eklendi

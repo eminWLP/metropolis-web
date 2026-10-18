@@ -87,6 +87,7 @@ Her bölge talebi 0..100 aralığındadır; formül: `D = clamp(Σ w_i · f_i, 0
 - MVP hizmet tipleri: sağlık, yangın, polis, eğitim, park. Her hizmet: yerleşme maliyeti, bakım gideri, kapasite (kişi/yıl), kapsama yarıçapı — tümü config.
 - Kapsama: hücre-graf isokron (yol-ceplerle genişler); erişim yoksa etki yok + problem rozeti (FR-SVC-001 çıkışı).
 - Hizmet felaket ölçümü: tanı eşiği aşıldığında rozet kümelenir (TESTING §3).
+- **M5 uygulama:** yerleşim `BUILD_SERVICE` tek hücre, kind 1..8 (5 hizmet + santral/pompa/çöp deposu); yol-cepsiz/başka dolgulu hücre `occupied`/`no_road_access` ret (D-023). **Kapsama izokronu kodlandı:** BFS yol-adımı derinliği ≤ `SERVICE_COVER_RADIUS` (polis 3, sağlık 4, yangın 3, eğitim 4, park 2); tohumlar tesisten bitişik yol hücreleri; `while depth < radius`. Kapsama grid'leri türetilmiştir: snapshot'a taşınmaz ve **hash'e girmez** (kanonik forma yalnız `serviceCells`/`serviceBuildings`/`nextServiceId`/`garbageBuffer`/`power`/`water` girdi; INTERFACES §3). Yol-cepsiz tesis işlevsizlik rozetiyle gösterilir (D-024). Hizmet kapsaması henüz seviye/terk eşiklerine **bağlanmadı**: M5'te bağlanan kapı elektrik/sudur (§8); polis/okul vb. etkinin karşılanmamış olma etkisi M6'da bu kapıya bağlanır (FR-SVC-001 kalan dilimi).
 
 ## §8 Altyapı (FR-UTIL-001/002; M5)
 
@@ -94,6 +95,7 @@ Her bölge talebi 0..100 aralığındadır; formül: `D = clamp(Σ w_i · f_i, 0
 - **Su:** pompa kaynak + şebeke iletimi; kapsamsız hücre bulunamazsa §6 terk eşiğine besler.
 - **Çöp üretimi:** hücre tipleri başına oran config; toplama kapasitesi hizmet kapasitesidir; birikim başına çevre cezası §5'e yansır.
 - Yerel ağlar hash'e girer (türetilmiş), komuta/kayda girmeyen köşe durumları §15.
+- **M5 uygulama (D-023):** üretim `POWER_PLANT_CAPACITY=60`/`WATER_PUMP_CAPACITY=60`, yük `ELEC_LOAD {R:1,C:2,I:5,O:3}` / `WATER_LOAD {R:1,C:1,I:4,O:2}`; tüketici listesine girişin şartı **şarjlı yol-komşusu** (iletim aynı yol bileşeni içinde; yolsuz teslimat yok). Arz < talep: ağırlık sırası `OUTAGE_PRIORITY {O:0,I:1,C:2,R:3}`, eşit öncelikte id artan; kesilen hücreler `power`/`water` 0 olarak haritaya işlenir. Üretici yokken şehir kısıtsızdır (yapay talep döneminde hayalet kesinti üretmemek için; M6 gözden geçirir). **Çöp:** üretim `GARBAGE_PER_BUILDING {R:1,C:2,I:6,O:1}`/etkin bina/gün; depo `GARBAGE_DEPOT_CAPACITY=40`; günlük paso = üretim − kapasite, alt sınır 0; tampon `garbageBuffer` kanonik formdadır. Rozet eşiği `GARBAGE_BADGE_THRESHOLD=120` M6'da çevre cezasına bağlanır. **Büyüme kapısı:** `utilityServed` — santral/pompa varken elektrik/su kaydı olmayan bina doluluk (+1) ve seviye-yükselt atlar (terk mekanizması hâlâ kapalı; `ABANDON_DEMAND_FLOOR=0`). Türetilmiş `power`/`water` haritaları snapshot'ta taşınır (hash'e giren kanonik form; her hash/snapshot öncesi tazelenir).
 
 ## §9 Haneler, mutluluk, ölüm (FR-CIT-001/003; M6)
 

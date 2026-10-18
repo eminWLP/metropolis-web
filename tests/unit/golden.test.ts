@@ -19,8 +19,14 @@ const GOLDEN_SEED = 42;
  *  Güncellendi (2026-10-18, M4): zon/bina şeması serileştirmeye eklendi — zones
  *  (base64), buildings (sabit alan sıralı demet) ve nextBuildingId anahtar
  *  sırasına girdi (INTERFACES §3; kasıtlı şema değişikliği, gerekçe kayıtlı;
- *  iki bağımsız koşu birebir aynı değeri üretti) → 207867983b7eb2f7. */
-const GOLDEN_HASH = "207867983b7eb2f7";
+ *  iki bağımsız koşu birebir aynı değeri üretti) → 207867983b7eb2f7.
+ *  Güncellendi (2026-10-18, M5): hizmet/altyapı şeması eklendi — serviceCells
+ *  (base64), serviceBuildings (demet), nextServiceId, garbageBuffer ve türetilmiş
+ *  power/water şebeke haritaları (SYSTEM_SPEC §8 "yerel ağlar hash'e girer";
+ *  boş haritada da alan) anahtar sırasına girdi (INTERFACES §3; kasıtlı şema
+ *  değişikliği, gerekçe kayıtlı; iki bağımsız koşu birebir aynı değeri üretti)
+ *  → 0dc32e7aeb4d7bca. */
+const GOLDEN_HASH = "0dc32e7aeb4d7bca";
 
 describe("altın-seed determinizm (M1 çıkış kanıtı)", () => {
   function scriptedRun(speed: 0 | 1 | 2 | 3): string {

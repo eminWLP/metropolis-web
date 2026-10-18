@@ -38,6 +38,7 @@ export function bindMapPointer(
 
   const cellsFor = (start: number, end: number): number[] => {
     const tool = deps.currentTool();
+    if (toolCategory(tool) === "service") return [end]; // hizmet: en son fare hücresi
     const a = { x: start % tiles, y: (start / tiles) | 0 };
     const b = { x: end % tiles, y: (end / tiles) | 0 };
     return toolCategory(tool) === "road" ? segmentCells(a, b, tiles) : rectCells(a, b, tiles);

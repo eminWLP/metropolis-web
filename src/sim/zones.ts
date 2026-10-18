@@ -10,6 +10,7 @@ import type { ZoneKind } from "../sim-api/commands";
 import type { Building, SimState } from "./state";
 import { BUILDING_ABANDONED } from "./state";
 import { removeBuilding } from "./growth";
+import { removeServiceAt } from "./services";
 
 export interface ZoneApplyResult {
   readonly changed: number;
@@ -65,7 +66,7 @@ export function applyClearZone(state: SimState, cells: readonly number[]): ZoneA
   return { changed: cleared, rejection: null };
 }
 
-/** Yıkım: bina + zon birlikte; yollar bu komuttan etkilenmez. */
+/** Yıkım: bina + zon + hizmet tesisi birlikte; yollar etkilenmez (M5). */
 export function applyBulldoze(state: SimState, cells: readonly number[]): ZoneApplyResult {
   const cellStates = buildingCellIndex(state);
   let touched = 0;
@@ -77,6 +78,9 @@ export function applyBulldoze(state: SimState, cells: readonly number[]): ZoneAp
       touched += 1;
     } else if (state.zones[cell] !== 0) {
       state.zones[cell] = 0;
+      touched += 1;
+    }
+    if (removeServiceAt(state, cell)) {
       touched += 1;
     }
   }

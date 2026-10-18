@@ -1,14 +1,14 @@
 # PROJECT_STATE.md
 
-Son güncelleme: 2026-10-18 · Proje: *Metropolis Web (çalışma adı)* · **Belgeler diskte (v0.5); kod: M0 + M1 + M2 + M3 (+M3.1) + M4 canlı.**
+Son güncelleme: 2026-10-18 · Proje: *Metropolis Web (çalışma adı)* · **Belgeler diskte (v0.6); kod: M0 + M1 + M2 + M3 (+M3.1) + M4 + M5 canlı.**
 
 ## 1. Şu an neredeyiz?
 
 | | |
 |---|---|
-| Faz | Belge seti tamam · Mimari onaylı · **M0-M4 KAPANDI (M4: zon + bina yaşam döngüsü + 10 araç + zon/bina render, 2026-10-18)** |
-| Sonraki kilometre taşı | **M5 — Altyapı ve hizmetler** (`ROADMAP.md`); eşikler: hizmet erişiminin seviye/terk bağlanması |
-| Çalışan bir şey var mı? | **Evet:** canlı deterministik sim + yol + **zon boyama (marquee), yol-cep ret/açma akışı, bina büyümesi (inşaat→etkin→seviye), yıkım**; 10 araç Tab/K/B/X/Z; dev HUD (Preact); test hattı yeşil (**110 test**) + e2e 5 senaryo |
+| Faz | Belge seti tamam · Mimari onaylı · **M0-M5 KAPANDI (M5: hizmet/altyapı teslimi + şebeke + rozet, 2026-10-18)** |
+| Sonraki kilometre taşı | **M6 — Haneler, ekonomi, talep ve "neden"** (`ROADMAP.md`); eşikler: gerçek talep, mutluluk, bütçe; ayrıca FR-SVC kalan dilimi (hizmet kapsaması eşik bağlantısı) |
+| Çalışan bir şey var mı? | **Evet:** canlı deterministik sim + yol + zon/bina yaşam döngüsü + **hizmet/altyapı yerleşimi (18 araç), şebeke kesinti modeli, çöp pasoğu, kapsama izokronu, rozet + altyapı çip satırı**; dev HUD (Preact); test hattı yeşil (**127 test**) + e2e 8 senaryo |
 
 ## 2. Belge durumu
 

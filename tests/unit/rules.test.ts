@@ -88,6 +88,58 @@ describe("paylaşımlı saf doğrulama — yol komutları (M3)", () => {
     }
   });
 
+  // --- BUILD_SERVICE (M5): tek hücre + kind 1..8 + sınırlar ---
+
+  it("geçerli BUILD_SERVICE onaylanır", () => {
+    const result = validateCommand(
+      { id: "s", tick: 1, type: "BUILD_SERVICE", payload: { cells: [24], kind: 6 } },
+      BOUNDS
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.command.type).toBe("BUILD_SERVICE");
+      expect(result.command.payload).toEqual({ cells: [24], kind: 6 });
+    }
+  });
+
+  it("BUILD_SERVICE çok hücreli payload reddedilir", () => {
+    const result = validateCommand(
+      { id: "s", tick: 1, type: "BUILD_SERVICE", payload: { cells: [24, 25], kind: 1 } },
+      BOUNDS
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      code: "bad_payload",
+      detail: "hizmet yerleşimi tek hücre gerektirir: 2"
+    });
+  });
+
+  it("BUILD_SERVICE kind dış aralık reddedilir (0 ve 9)", () => {
+    for (const kind of [0, 9]) {
+      const result = validateCommand(
+        { id: "s", tick: 1, type: "BUILD_SERVICE", payload: { cells: [24], kind } },
+        BOUNDS
+      );
+      expect(result).toMatchObject({
+        ok: false,
+        code: "bad_payload",
+        detail: `hizmet kind dış aralık: ${kind}`
+      });
+    }
+  });
+
+  it("BUILD_SERVICE harita dışı hücre reddedilir", () => {
+    const result = validateCommand(
+      { id: "s", tick: 1, type: "BUILD_SERVICE", payload: { cells: [999], kind: 1 } },
+      BOUNDS
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      code: "bad_payload",
+      detail: "hücre dış aralık: 999"
+    });
+  });
+
   it("bilinmeyen komut tipi unknown_command döner", () => {
     const result = validateCommand({ id: "x", tick: 0, type: "NUKE_CITY", payload: {} });
     expect(result).toMatchObject({ ok: false, code: "unknown_command" });

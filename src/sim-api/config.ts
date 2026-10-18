@@ -4,6 +4,15 @@
  */
 
 import {
+  SERVICE_FIRE,
+  SERVICE_GARBAGE,
+  SERVICE_HEALTH,
+  SERVICE_PLANT,
+  SERVICE_POLICE,
+  SERVICE_PUMP,
+  SERVICE_EDUCATION,
+  SERVICE_PARK,
+  type ServiceKind,
   ZONE_CD,
   ZONE_CY,
   ZONE_I,
@@ -73,6 +82,55 @@ export const LEVEL_UP_MIN_DEMAND = 50;
  *  0 = M4'te kapalı (gerçek stres kaynakları M5/M6'da yaşam akışına bağlanır). */
 export const ABANDON_DEMAND_FLOOR = 0;
 export const ABANDON_DAYS_THRESHOLD = 8;
+
+/** M5 hizmet/altyapı parametreleri (SYSTEM_SPEC §7/§8). Kapasite/yarıçap
+ *  değerleri tedbiridir: M6 ölçeklemesinde veriyle hizalanır (D-010).
+ *  Yerleşme/bakım maliyetleri M6'da kasaya bağlanır; M5'te kayıt amaçlıdır. */
+export const SERVICE_COST: Readonly<Record<ServiceKind, number>> = {
+  [SERVICE_POLICE]: 3200,
+  [SERVICE_HEALTH]: 4800,
+  [SERVICE_FIRE]: 3600,
+  [SERVICE_EDUCATION]: 4200,
+  [SERVICE_PARK]: 1600,
+  [SERVICE_PLANT]: 9000,
+  [SERVICE_PUMP]: 6400,
+  [SERVICE_GARBAGE]: 5200
+};
+export const SERVICE_UPKEEP: Readonly<Record<ServiceKind, number>> = {
+  [SERVICE_POLICE]: 60,
+  [SERVICE_HEALTH]: 90,
+  [SERVICE_FIRE]: 70,
+  [SERVICE_EDUCATION]: 80,
+  [SERVICE_PARK]: 30,
+  [SERVICE_PLANT]: 240,
+  [SERVICE_PUMP]: 180,
+  [SERVICE_GARBAGE]: 120
+};
+/** Kapsama izokronu: yol-adımı (BFS derinliği); yalnız cover türlerinde. */
+export const SERVICE_COVER_RADIUS: Readonly<Record<ServiceKind, number>> = {
+  [SERVICE_POLICE]: 3,
+  [SERVICE_HEALTH]: 4,
+  [SERVICE_FIRE]: 3,
+  [SERVICE_EDUCATION]: 4,
+  [SERVICE_PARK]: 2,
+  [SERVICE_PLANT]: 0,
+  [SERVICE_PUMP]: 0,
+  [SERVICE_GARBAGE]: 3
+};
+/** Elektrik/su: üretici başına kapasite ve etkin bina başına yük (/aynı gün
+ *  toplamında karşılaştırılır; kesim ağırlık sırası sim'de belirlenir). */
+export const POWER_PLANT_CAPACITY = 60;
+export const WATER_PUMP_CAPACITY = 60;
+export const ELEC_LOAD: Readonly<Record<ZoneFamily, number>> = { R: 1, C: 2, I: 5, O: 3 };
+export const WATER_LOAD: Readonly<Record<ZoneFamily, number>> = { R: 1, C: 1, I: 4, O: 2 };
+/** Kesinti önceliği: küçük kod daha erken kesilir (SYSTEM_SPEC §8 ağırlık-sıra;
+ *  konut en dayanıklı kabul edilir: R en sonda). */
+export const OUTAGE_PRIORITY: Readonly<Record<ZoneFamily, number>> = { O: 0, I: 1, C: 2, R: 3 };
+/** Çöp: etkin bina başına üretim / depo başına günlük toplama; taşma rozet
+ *  eşiği birikim tamponunda (M6'da çevre cezası §5'e bağlanır). */
+export const GARBAGE_PER_BUILDING: Readonly<Record<ZoneFamily, number>> = { R: 1, C: 2, I: 6, O: 1 };
+export const GARBAGE_DEPOT_CAPACITY = 40;
+export const GARBAGE_BADGE_THRESHOLD = 120;
 
 export interface SimConfigDefaults {
   readonly tickMs: typeof TICK_MS;

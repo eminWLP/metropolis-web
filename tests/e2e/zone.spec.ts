@@ -9,6 +9,7 @@ import { expect, test } from "@playwright/test";
 
 test("yol-cepsiz zon ret alır; yol-cepli zon kuyruğa girer", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator(".hud-hint")).toContainText("sol çizim", { timeout: 15000 });
 
   const canvas = page.locator("canvas");
   const box = await canvas.boundingBox();
@@ -37,11 +38,25 @@ test("yol-cepsiz zon ret alır; yol-cepli zon kuyruğa girer", async ({ page }) 
   await page.mouse.up();
   await expect(page.locator(".hud-hint")).toContainText("komut kuyruğa alındı: sokak", { timeout: 5000 });
 
-  // 3) Tab ×3 ile konut düşük; yol-cepli kısa marquee (yol satırı ±1 içinde)
+  // 3) Tab ×3 ile konut düşük; yol-cepli kısa marquee (yol satırı ±1 içinde).
+  // Yarış disiplini: zon komutu enqueue anında sim'in ÖNCÜ frontage kontrolünden
+  // geçer — yol komutu hâlâ kuyruktaysa ret döner. Bu yüzden önce ghost ipucu
+  // retten çıkana dek (yol icra olana dek) yoklanır, sonra çizilir.
   for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
   await expect(page.locator(".hud-tool")).toContainText("konut düşük", { timeout: 5000 });
 
-  await page.mouse.move(cx, cy);
+  const deadline = Date.now() + 10000;
+  for (;;) {
+    await page.mouse.move(cx + 2, cy);
+    await page.mouse.move(cx, cy); // 2 px sallayarak pointermove'u tazele
+    const hint = (await page.locator(".hud-hint").textContent()) ?? "";
+    // Taze önizleme dengelesi: ret ipucu "… — ret: yol-cepi yok", kabul ipucu
+    // "… hücre (yol-cepi olmayan hücre ret alır)" — ayırt edici karine "yol-cepi yok".
+    if (hint.includes("konut düşük") && !hint.includes("yol-cepi yok")) break;
+    if (Date.now() > deadline) break;
+    await page.waitForTimeout(250);
+  }
+
   await page.mouse.down();
   await page.mouse.move(cx + 20, cy);
   await page.mouse.up();

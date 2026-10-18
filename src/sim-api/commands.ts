@@ -13,6 +13,7 @@ export const COMMAND_REMOVE_ROAD = "REMOVE_ROAD" as const;
 export const COMMAND_ZONE = "ZONE" as const;
 export const COMMAND_CLEAR_ZONE = "CLEAR_ZONE" as const;
 export const COMMAND_BULLDOZE = "BULLDOZE" as const;
+export const COMMAND_BUILD_SERVICE = "BUILD_SERVICE" as const;
 
 export type CommandName =
   | typeof COMMAND_SET_SPEED
@@ -20,7 +21,8 @@ export type CommandName =
   | typeof COMMAND_REMOVE_ROAD
   | typeof COMMAND_ZONE
   | typeof COMMAND_CLEAR_ZONE
-  | typeof COMMAND_BULLDOZE;
+  | typeof COMMAND_BULLDOZE
+  | typeof COMMAND_BUILD_SERVICE;
 
 /** Yol türü kodlaması; snapshot'taki roads dizisi ile aynı (0 boş, 1 sokak, 2 cadde). */
 export const ROAD_NONE = 0 as const;
@@ -55,6 +57,38 @@ export const ZONE_FAMILY: Readonly<Record<ZoneKind, ZoneFamily>> = {
   [ZONE_O]: "O"
 } as const;
 
+/** Hizmet türü kodlaması (M5, SYSTEM_SPEC §7/§8): snapshot'taki serviceCells
+ *  dizisi ile aynı. 1..5 = FR-SVC-001 hizmetleri, 6..8 = FR-UTIL üreticileri.
+ *  6 santral (elektrik), 7 su pompası, 8 çöp toplama merkez. */
+export const SERVICE_NONE = 0 as const;
+export const SERVICE_POLICE = 1 as const;
+export const SERVICE_HEALTH = 2 as const;
+export const SERVICE_FIRE = 3 as const;
+export const SERVICE_EDUCATION = 4 as const;
+export const SERVICE_PARK = 5 as const;
+export const SERVICE_PLANT = 6 as const;
+export const SERVICE_PUMP = 7 as const;
+export const SERVICE_GARBAGE = 8 as const;
+export type ServiceKind =
+  | typeof SERVICE_POLICE
+  | typeof SERVICE_HEALTH
+  | typeof SERVICE_FIRE
+  | typeof SERVICE_EDUCATION
+  | typeof SERVICE_PARK
+  | typeof SERVICE_PLANT
+  | typeof SERVICE_PUMP
+  | typeof SERVICE_GARBAGE;
+
+/** Bilinen tüm hizmet türleri (kod sırası = sabit dolaşım sırası). */
+export const SERVICE_KINDS: readonly ServiceKind[] = [
+  SERVICE_POLICE, SERVICE_HEALTH, SERVICE_FIRE, SERVICE_EDUCATION,
+  SERVICE_PARK, SERVICE_PLANT, SERVICE_PUMP, SERVICE_GARBAGE
+];
+/** FR-SVC-001 kapsama hizmetleri (izokron üretir; üretici türler kapsamaz). */
+export const SERVICE_COVER_KINDS: readonly ServiceKind[] = [
+  SERVICE_POLICE, SERVICE_HEALTH, SERVICE_FIRE, SERVICE_EDUCATION, SERVICE_PARK
+];
+
 export interface SetSpeedPayload {
   readonly speed: SpeedSetting;
 }
@@ -81,13 +115,20 @@ export interface BulldozePayload {
   readonly cells: readonly number[];
 }
 
+/** Hizmet yerleşimi: tek hücre (MVP; çok hücreli kule M7+). */
+export interface BuildServicePayload {
+  readonly cells: readonly number[];
+  readonly kind: ServiceKind;
+}
+
 export type CommandPayload =
   | SetSpeedPayload
   | BuildRoadPayload
   | RemoveRoadPayload
   | ZonePayload
   | ClearZonePayload
-  | BulldozePayload;
+  | BulldozePayload
+  | BuildServicePayload;
 
 export interface Command {
   readonly id: string;

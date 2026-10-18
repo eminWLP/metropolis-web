@@ -1,16 +1,20 @@
 import { fnv1a64Text } from "../core/hash";
 import type { CommandRejection } from "../sim-api/commands";
 import { MAP_TILES, type SpeedSetting } from "../sim-api/config";
+import { refreshInfrastructure } from "./infrastructure";
 import { calendarOf } from "./state";
-import type { Building, SimState } from "./state";
+import type { Building, ServiceBuilding, SimState } from "./state";
 
 /**
  * Kanonik serileştirme + hash + snapshot (SYSTEM_SPEC §2.4, §14).
  * Anahtar sırası sabit nesne-literal sırasıyla korunur; türetilmiş alanlar
  * (calendar, sürüm sayaçları) hash'e girmez. Yol (M3) ve zon (M4) tabloları
  * kanonik formda base64 metindir (Uint8Array JSON'da deterministik değildir);
- * binalar M4'te sabit alan sıralı sayı demetleridir. Snapshot'ta aktarılabilir
- * ArrayBuffer kullanılır (D-011).
+ * binalar M4'te sabit alan sıralı sayı demetleridir. M5: hizmet haritası +
+ * binaları + çöp tamponu kanonikte; türetilmiş şebeke haritaları (power/water)
+ * da hash'e girer (§8 "yerel ağlar hash'e girer") — deserialize bunları
+ * yeniden hesaplar ve birebir tutarlılık round-trip testiyle sınanır.
+ * Snapshot'ta aktarılabilir ArrayBuffer kullanılır (D-011).
  */
 
 export interface Snapshot {
@@ -36,6 +40,16 @@ export interface Snapshot {
   readonly zonesVersion: number;
   /** Bina katmanı sürüm sayacı: hash'e girmez (M4). */
   readonly buildingsVersion: number;
+  /** Hizmet haritası kopyası: transferable (D-011; M5). */
+  readonly serviceCells: Uint8Array;
+  /** Türetilmiş şebeke harıtları: transferable (D-011; M5; kanonik şemada da var
+   *  — deserialize yeniden hesaplar ve hash tutarlılığı doğrulanır). */
+  readonly power: Uint8Array;
+  readonly water: Uint8Array;
+  /** Şehir çöp tamponu (SYSTEM_SPEC §8; M5). */
+  readonly garbageBuffer: number;
+  /** Hizmet katmanı sürüm sayacı: hash'e girmez (M5). */
+  readonly serviceVersion: number;
   readonly rejections: CommandRejection[];
   /** Yalnız STEP_N yanıtlarında taşınır; hash'e girmez (tanısal alan). */
   readonly simStepMs?: number;
@@ -118,6 +132,16 @@ export function canonicalSerialize(state: SimState): string {
     tiles: state.tiles,
     roads: bytesToBase64(state.roads),
     zones: bytesToBase64(state.zones),
+    serviceCells: bytesToBase64(state.serviceCells),
+    serviceBuildings: state.serviceBuildings.map((service) => [
+      service.id,
+      service.cell,
+      service.kind
+    ]),
+    nextServiceId: state.nextServiceId,
+    garbageBuffer: state.garbageBuffer,
+    power: bytesToBase64(state.power),
+    water: bytesToBase64(state.water),
     buildings: state.buildings.map((building) => [
       building.id,
       building.cell,
@@ -135,11 +159,13 @@ export function canonicalSerialize(state: SimState): string {
 }
 
 export function hashState(state: SimState): string {
+  refreshInfrastructure(state); // türetilmiş ağlar hash'ten önce tazelensin
   return fnv1a64Text(canonicalSerialize(state));
 }
 
 export function snapshotOf(state: SimState, id: string, rejections: CommandRejection[] = []): Snapshot {
   const cal = calendarOf(state.tick);
+  refreshInfrastructure(state); // snapshot taze türetilmiş ağ taşısın
   const json = canonicalSerialize(state);
   const bytes = new TextEncoder().encode(json);
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -159,6 +185,11 @@ export function snapshotOf(state: SimState, id: string, rejections: CommandRejec
     roadsVersion: state.roadsVersion,
     zonesVersion: state.zonesVersion,
     buildingsVersion: state.buildingsVersion,
+    serviceCells: state.serviceCells.slice(),
+    power: state.power.slice(),
+    water: state.water.slice(),
+    serviceVersion: state.serviceVersion,
+    garbageBuffer: state.garbageBuffer,
     rejections
   };
 }
@@ -173,15 +204,21 @@ export function deserializeState(json: string): SimState {
     tiles?: number;
     roads?: string;
     zones?: string;
+    serviceCells?: string;
+    serviceBuildings?: number[][];
+    nextServiceId?: number;
+    garbageBuffer?: number;
+    power?: string;
+    water?: string;
     buildings?: number[][];
     nextBuildingId?: number;
     pending: [];
     events: [];
   };
   // Anahtar sırası canonicalSerialize ile aynı olmalı (hash tutarlılığı).
-  // tiles/roads M3'ten beri, zones/buildings M4'ten beri serileştirmenin
-  // parçası; eski kayıtlarda yoksa varsayılan harita ve boş diziler kullanılır
-  // (yeni kayıtla düzelir — eski kayıt uyumu sınanmıştır).
+  // tiles/roads M3'ten beri, zones/buildings M4'ten beri, hizmet/altyapı M5'ten
+  // beri serileştirmenin parçası; eski kayıtlarda yoksa varsayılan harita ve
+  // boş diziler kullanılır (yeni kayıtla düzelir — eski kayıt uyumu sınanmıştır).
   const tiles =
     typeof parsed.tiles === "number" && Number.isInteger(parsed.tiles) && parsed.tiles > 0
       ? parsed.tiles
@@ -201,7 +238,17 @@ export function deserializeState(json: string): SimState {
       });
     }
   }
-  return {
+  const serviceBuildings: ServiceBuilding[] = [];
+  if (Array.isArray(parsed.serviceBuildings)) {
+    for (const row of parsed.serviceBuildings) {
+      serviceBuildings.push({
+        id: row[0] ?? 0,
+        cell: row[1] ?? 0,
+        kind: (row[2] ?? 1) as unknown as ServiceBuilding["kind"]
+      });
+    }
+  }
+  const state: SimState = {
     seed: parsed.seed,
     tiles,
     tick: parsed.tick,
@@ -216,13 +263,27 @@ export function deserializeState(json: string): SimState {
     zones: base64ToBytes(typeof parsed.zones === "string" ? parsed.zones : ""),
     buildings,
     nextBuildingId: typeof parsed.nextBuildingId === "number" ? parsed.nextBuildingId : 1,
+    serviceCells:
+      typeof parsed.serviceCells === "string"
+        ? base64ToBytes(parsed.serviceCells)
+        : new Uint8Array(tiles * tiles),
+    serviceBuildings,
+    nextServiceId: typeof parsed.nextServiceId === "number" ? parsed.nextServiceId : 1,
+    garbageBuffer: typeof parsed.garbageBuffer === "number" ? parsed.garbageBuffer : 0,
+    power: new Uint8Array(tiles * tiles),
+    water: new Uint8Array(tiles * tiles),
     // Sayaçlar serileştirmenin parçası değildir; yüklemede 0'dan başlar (render
     // -1 başlangıcıyla ilk derlemeyi yine yapar, sürüm çakışması söz konusu değil).
     roadsVersion: 0,
     zonesVersion: 0,
     buildingsVersion: 0,
+    serviceVersion: 0,
     pending: parsed.pending,
     applied: parsed.applied,
     events: parsed.events
   };
+  // Türetilmiş şebekeler yeniden hesaplanır; kanonik formdaki power/water ile
+  // birebir aynı çıkmalıdır (round-trip testi bu iddiayı sınar — §8 hash'e girer).
+  refreshInfrastructure(state);
+  return state;
 }

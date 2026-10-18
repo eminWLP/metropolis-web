@@ -26,6 +26,13 @@ Karar değişirse eskisi silinmez; `Yerine geçti: D-xxx` notu eklenir.
 | D-015 | Kabul | M / MVP etiket kuralı (dikey dilim vs ilk genişleme dalgası) |
 | D-016 | Kabul | Dil kuralı: tanımlayıcı EN, doküman/kullanıcı metni TR, commit TR |
 | D-017 | Kabul | Paket yöneticisi: npm (pnpm bu makinede kurulu değil) |
+| D-018 | Kabul | Render çatısı: three.js 0.186.x |
+| D-019 | Kabul | Zon komut ailesi ve yol-cep politikası simde (M4) |
+| D-020 | Kabul | Bina yaşam döngüsü günlük ve yapay talep (M4, M6'da bağlanır) |
+| D-021 | Kabul | Harita alanı MAP_TILES=16 kilitli (M4) |
+| D-022 | Kabul | Sağ tık semantiği zon aracında hücre silme (M4) |
+| D-023 | Kabul | BUILD_SERVICE tek hücreli yerleşim + şebeke kısıt modeli (M5) |
+| D-024 | Kabul | Hizmet rozet UX'i ve kapsama overlay'i M5-M6 tarihçesi (M5) |
 
 ---
 
@@ -143,3 +150,15 @@ Karar değişirse eskisi silinmez; `Yerine geçti: D-xxx` notu eklenir.
 - **Karar:** Zon/yıkım aracı aktifken sağ tık **hareketsizse** tek hücre `CLEAR_ZONE` komutu götürür; sağ sürükleme kamera döndürme olarak kalır. `contextmenu` her koşulda önlenir.
 - **Gerekçe:** FR-ZONE-001 hızlı düzeltme; iki modun ayırt edici sinyali pointer hareket mesafesi (eşik ~6 px). Yol aracında sağ tık tamamı döndürmedir (M3 davranışı korunur).
 - **Kanıt:** browser sentetik contextmenu akışı: ret olmayan hücrede ipucu "sağ tık: zon silme 1 hücre".
+
+## D-023 — BUILD_SERVICE tek hücreli yerleşim + şebeke kısıt modeli · Kabul (M5)
+- **Karar:** `BUILD_SERVICE { cells: [cell], kind: 1..8 }` — 1 polis, 2 sağlık, 3 yangın, 4 eğitim, 5 park, 6 elektrik santralı, 7 su pompası, 8 çöp deposu. Yerleşim tek hücrelidir (validateCommand: `bad_payload` `hizmet yerleşimi tek hücre gerektirir: N`). applyCommands öncü politikası: hücre yol/zon/bina/hizmet taşıyorsa komut kuyruğa girmez (`occupied`), yol-cep yoksa `no_road_access`; adım başında otoriter yeniden doğrulama korunur. `BULLDOZE` hizmet tesisini birlikte kaldırır (`SERVICE_REMOVED`). **Şebeke (§8):** türetici yokken şehir kısıtsızdır (büyüme kapısı çarpanı 1); tüketici ağa katılır yalnız **şarjlı yol-komşusuysa** — iletim aynı yol bileşeni içinde taşınır; arz < talep iken ağırlık-sıralı kesinti sırası `OUTAGE_PRIORITY {O:0, I:1, C:2, R:3}`, eşit öncelikte id artan; kesinti hücreye işlenir (`power`/`water` 0). **Çöp:** günlük üretim `GARBAGE_PER_BUILDING {R:1, C:2, I:6, O:1}`, toplama kapasitesi `GARBAGE_DEPOT_CAPACITY=40 × depo sayısı`; tampon `garbageBuffer`, alt sınır 0. **Büyüme kapısı:** `utilityServed` (santral/pompa varken power/water kaydı şarttır) olmadan doluluk ve seviye yükseltme atlanır. **Kapsama izokronu (kind 1..5):** BFS yol-adımı derinliği ≤ `SERVICE_COVER_RADIUS`; tohumlar tesisten bitişik yol hücreleridir (derinlik 1), döngü `while depth < radius` kadardır. Kapsama grid'leri türetilmiştir ve **hash'e girmez**; kanonik forma girenler `serviceCells`, `serviceBuildings`, `nextServiceId`, `garbageBuffer`, `power`, `water`'dır (`power`/`water` türetilmiş ama hash öncesi `refreshInfrastructure` tazeler). Snapshot transfer listesi 3→6 aktarıma çıkar (`serviceCells`, `power`, `water`).
+- **Gerekçe:** SYSTEM_SPEC §7/§8 dilimi ("erişim yoksa etki yok"; "arz < talep → ağırlık-sıralı kesinti"). Tek hücre seçimi: MVP diliminde 1×1 tesis; çok hücreli tesis/tesis boyutu M6 üretim zinciri kararına bırakıldı — tek hücre şemayı küçük ve ret metinlerini öngörülebilir tuttu. "Türetici yokken kısıt yok" yapay talep dönemi için gereklidir: santral olmadan büyüyen şehirde hayalet kesinti üretmez; serbestlik M6 gerçek ekonomisinde gözden geçirilir.
+- **Kanıt:** infrastructure.test.ts 13/13 (öncü ret, occupied, izokron derinlik, kesinti sırası, çöp pasoğu, büyüme kapısı, yıkım sonrası yeniden kurulum), rules.test'te BUILD_SERVICE şekil senaryoları (tek hücre/kind aralık/harita sınırı), golden `0dc32e7aeb4d7bca` iki bağımsız koşu birebir, e2e service.spec 3 senaryo — `npm run e2e` 8/8 GEÇTİ.
+- **Yetki kaydı:** Sahip yetki verdi (2026-10-18, DECISIONS başındaki not); açık itiraz kararı geri alır.
+
+## D-024 — Hizmet/altyapı rozet UX'i ve kapsama overlay'i · Kabul (M5; overlay M7'ye ertelendi)
+- **Karar:** M5 problem görselleştirme üçlüsü: (a) yol-cepsiz hizmet tesisine kırmızı rozet (`0xe4544a`) — tesis işlevsizdir; (b) santral varken elektriksiz etkin binaya sarı rozet (`0xffd54a`), pompa varken susuz binaya mavi rozet (`0x59b7ff`), ikisi birlikte olduğunda üst üste; (c) HUD `altyapı` çip satırı: `altyapı: santral N · pompa N · karanlık N · susuz N · çöp N` (sayısal metin, emoji yok — DESIGN_LANGUAGE). Elektrik/su ısı haritası overlay'leri bilgi katmanı işidir (SYSTEM_SPEC §12, FR-INFO "yalnız aktif view") → **M7 info view diliminde bağlanır**; M5 yalnız işaretçi rozetlerini üretir (`src/render/services.ts`; serviceVersion/buildingsVersion kapılı rebuild, geometri dispose disiplini korunur).
+- **Gerekçe:** M5 çıkış ölçütü "yetersiz altyapıda bina etkilenir + ikon" bireysel rozetle karşılanır; overlay ise tüm haritaya yayılan renk analizidir ve FR-INFO-001 sözleşmesini gerektirir — M7'de tek yerden bağlamak iki kanal yerine tek kanal üretir.
+- **Kanıt:** e2e service.spec çip satırı açılışı ve santral kurulduktan sonra çipte `santral 1` görünmesi; rozet mantığının işlevsel karşılığı infrastructure.test kapsama doğrulamalarıyla (`isCellCovered=false`) kanıtlı; görsel rozet birim testi yazılmadı (render katmanı görsel kanıtı e2e + tarayıcı akışına bırakıldı).
+- **Yetki kaydı:** Sahip yetki verdi (2026-10-18, DECISIONS başındaki not); açık itiraz kararı geri alır.

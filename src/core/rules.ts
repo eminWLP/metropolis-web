@@ -63,13 +63,21 @@ export type ValidatedBulldoze = {
   readonly payload: { readonly cells: number[] };
 };
 
+export type ValidatedBuildService = {
+  readonly id: string;
+  readonly tick: number;
+  readonly type: "BUILD_SERVICE";
+  readonly payload: { readonly cells: number[]; readonly kind: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 };
+};
+
 export type ValidatedCommand =
   | ValidatedSetSpeed
   | ValidatedBuildRoad
   | ValidatedRemoveRoad
   | ValidatedZone
   | ValidatedClearZone
-  | ValidatedBulldoze;
+  | ValidatedBulldoze
+  | ValidatedBuildService;
 
 /** Hücre komutlarının fizik sınırları; sim-api/config değerlerinden türetilir. */
 export interface CommandBounds {
@@ -168,6 +176,32 @@ export function validateCommand(input: unknown, bounds?: CommandBounds): Validat
       const cells = validateCells(fields["cells"], bounds, bounds.maxZoneCells);
       if (cells.ok) {
         return ok({ id, tick, type: "BULLDOZE", payload: { cells: cells.list } });
+      }
+      return err(id, cells.code, cells.detail);
+    }
+    case "BUILD_SERVICE": {
+      const fields = payloadFields(payload);
+      if (fields === null) {
+        return err(id, "bad_payload", "payload eksik");
+      }
+      if (bounds === undefined) {
+        return err(id, "bad_payload", "harita sınırları iletilmedi");
+      }
+      const kind = fields["kind"];
+      if (
+        kind !== 1 && kind !== 2 && kind !== 3 && kind !== 4 &&
+        kind !== 5 && kind !== 6 && kind !== 7 && kind !== 8
+      ) {
+        return err(id, "bad_payload", `hizmet kind dış aralık: ${String(kind)}`);
+      }
+      const rawCells = fields["cells"];
+      if (!Array.isArray(rawCells) || rawCells.length !== 1) {
+        const size = Array.isArray(rawCells) ? rawCells.length : "?";
+        return err(id, "bad_payload", `hizmet yerleşimi tek hücre gerektirir: ${size}`);
+      }
+      const cells = validateCells(rawCells, bounds, 1);
+      if (cells.ok) {
+        return ok({ id, tick, type: "BUILD_SERVICE", payload: { cells: cells.list, kind } });
       }
       return err(id, cells.code, cells.detail);
     }

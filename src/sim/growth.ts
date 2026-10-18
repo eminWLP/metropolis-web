@@ -1,13 +1,15 @@
 /**
  * Bina yaşam döngüsü (M4) — SYSTEM_SPEC §6 ve §1 sıra 6 (günlük).
- * Dolaşım sırası sabit: tamamlama → terk → inşaat başlatma → doluluk.
- * Tüm sayısal eşikler sim-api/config'ten (D-010); testler GrowthParams
- * geçersiz kılmasıyla sarılan davranışı sınar (sim yine varsayılannı kullanır).
+ * Dolaşım sırası sabit: tamamlama → seviye yükseltme → terk → inşaat
+ * başlatma → doluluk; M5: elektrik/su kısıtı varken (D-023) etkin kapı
+ * etkin binalarda doluluk ve yükseltmeyi zıplar; tüketim günlük çöp pasoğuna
+ * girdir (step.ts sırası). Tüm sayısal eşikler sim-api/config'ten (D-010);
+ * testler GrowthParams geçersiz kılmasıyla sarılan davranışı sınar.
  */
 
 import { nextIntBelow } from "../core/prng";
 import { cellsRoadFronted } from "../core/rules";
-import { type ZoneFamily, type ZoneKind, ZONE_FAMILIES, ZONE_FAMILY } from "../sim-api/commands";
+import { SERVICE_PLANT, SERVICE_PUMP, type ZoneFamily, type ZoneKind, ZONE_FAMILIES, ZONE_FAMILY } from "../sim-api/commands";
 import {
   ABANDON_DAYS_THRESHOLD,
   ABANDON_DEMAND_FLOOR,
@@ -60,6 +62,8 @@ function capacityOf(kind: ZoneKind, level: number): number {
 export function growthDay(state: SimState, day: number, params?: GrowthParams): void {
   const abandonFloor = params?.abandonFloor ?? ABANDON_DEMAND_FLOOR;
   const abandonDays = params?.abandonDays ?? ABANDON_DAYS_THRESHOLD;
+  const plantCount = countProducer(state, SERVICE_PLANT);
+  const pumpCount = countProducer(state, SERVICE_PUMP);
 
   // 1) İnşaat/yükseltme tamamlamaları — id artan sıra.
   for (const building of state.buildings) {
@@ -74,7 +78,8 @@ export function growthDay(state: SimState, day: number, params?: GrowthParams): 
   }
 
   // 1b) Seviye yükselme başlatması: doluluk oranı + talep eşiği; süre inşaat
-  //     aralığını tekrar kullanır (SYSTEM_SPEC §6). Yükseltmede doluluk korunur.
+  //     aralığını tekrar kullanır (SYSTEM_SPEC §6). Yükseltmede doluluk korunur;
+  //     M5 altyapı kapısı: kesintili hücre yükseltme başlatamaz.
   for (const building of state.buildings) {
     if (building.state !== BUILDING_ACTIVE) continue;
     if (building.level >= MAX_BUILDING_LEVEL) continue;
@@ -82,6 +87,7 @@ export function growthDay(state: SimState, day: number, params?: GrowthParams): 
     if (demandOf(params, family) < LEVEL_UP_MIN_DEMAND) continue;
     const capacity = capacityOf(building.kind, building.level);
     if (building.occupancy * LEVEL_UP_OCCUPANCY_DEN < capacity * LEVEL_UP_OCCUPANCY_NUM) continue;
+    if (!utilityServed(state, building.cell, plantCount, pumpCount)) continue;
     building.level += 1;
     building.state = BUILDING_CONSTRUCTING;
     building.readyDay = day + drawDurationDays(state);
@@ -141,11 +147,13 @@ export function growthDay(state: SimState, day: number, params?: GrowthParams): 
     }
   }
 
-  // 4) Doluluk: etkin binada aile talebi eşiği üstündeyken +1 hane/gün.
+  // 4) Doluluk: etkin binada aile talebi eşiği üstündeyken +1 hane/gün;
+  //    M5 altyapı kapısı: santral/pompa varken kesintisiz hücre dolum yapmaz.
   for (const building of state.buildings) {
     if (building.state !== BUILDING_ACTIVE) continue;
     const family = ZONE_FAMILY[building.kind];
     if (demandOf(params, family) <= GROWTH_MIN_DEMAND) continue;
+    if (!utilityServed(state, building.cell, plantCount, pumpCount)) continue;
     const capacity = capacityOf(building.kind, building.level);
     if (building.occupancy < capacity) {
       building.occupancy += HOUSEHOLD_FILL_PER_DAY;
@@ -173,4 +181,25 @@ export function removeBuilding(state: SimState, building: Building): void {
 
 function pushDailyEvent(state: SimState, day: number, kind: SimEvent["kind"], detail: string): void {
   state.events.push({ tick: day * TICKS_PER_DAY, kind, detail });
+}
+
+/** M5 altyapı kapısı: Üretici yokken şehir varsayılan şebeke serbestir
+ *  (D-023); üretici varken hücrenin elektrik/su girişi 1 olmalı. */
+function utilityServed(
+  state: SimState,
+  cell: number,
+  plantCount: number,
+  pumpCount: number
+): boolean {
+  if (plantCount > 0 && state.power[cell] !== 1) return false;
+  if (pumpCount > 0 && state.water[cell] !== 1) return false;
+  return true;
+}
+
+function countProducer(state: SimState, kind: typeof SERVICE_PLANT | typeof SERVICE_PUMP): number {
+  let count = 0;
+  for (const service of state.serviceBuildings) {
+    if (service.kind === kind) count += 1;
+  }
+  return count;
 }

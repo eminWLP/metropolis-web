@@ -1,6 +1,6 @@
 # INTERFACES.md — Şema ve Sınır Yüzeyleri
 
-Durum: **v0.3 (M3)** · Bu dosya; komut, snapshot, ağ ve kayıt şemalarının **adres defteridir** (Metropol Online kılavuzundaki rolün karşılığı). Her şema değişikliğinde güncellenir; bir sınır tek yerde tanımlanır.
+Durum: **v0.5 (M5)** · Bu dosya; komut, snapshot, ağ ve kayıt şemalarının **adres defteridir** (Metropol Online kılavuzundaki rolün karşılığı). Her şema değişikliğinde güncellenir; bir sınır tek yerde tanımlanır.
 
 ## 1. Çekirdek API yüzeyi (M0-M1)
 
@@ -29,6 +29,7 @@ CommandName = { SET_SPEED payload { speed: 0|1|2|3 } }
             | { ZONE payload { cells: number[], kind: 1..6 } }         // M4
             | { CLEAR_ZONE payload { cells: number[] } }               // M4
             | { BULLDOZE payload { cells: number[] } }                 // M4
+            | { BUILD_SERVICE payload { cells: [cell], kind: 1..8 } }  // M5
 ```
 
 - Komut tanım yerleri: `src/sim-api/commands.ts` (tip) + `src/core/rules.ts` (saf doğrulama) + `src/sim/step.ts` (sim'de otoriter uygulama).
@@ -38,11 +39,12 @@ CommandName = { SET_SPEED payload { speed: 0|1|2|3 } }
 - **Ret ölçütleri (tablo):**
   - Şekil bozuksa → `{ ok: false, code: "bad_shape", detail }` (komut değil / id-tick eksik / kuyruk dolu).
   - Tip bilinmiyorsa → `code: "unknown_command"`.
-  - Aralık dışıysa → `code: "bad_payload"` (SET_SPEED: speed 0..3 dışı; BUILD_ROAD: kind 1..2 dışı, `cells` dizi değil/boş/tekrarlı, hücre harita dışı, sayı `MAX_ROAD_CELLS=512` üstü; yol komutu için `bounds` iletilmedi; ZONE: kind 1..6 dışı, `cells` kısıtları aynı, sayı `MAX_ZONE_CELLS=2048` üstü; CLEAR_ZONE/BULLDOZE: `cells` kısıtları aynı).
-  - Yol doğrulama hata metinleri (INTERFACES sözleşme metni): `harita sınırları iletilmedi`, `hücre dış aralık: N`, `hücre listesi dizi değil`, `hücre listesi boş`, `hücre listesi tekrarlı: N`, `hücre sayısı üst sınır aşıyor: N > 512`, `kind dış aralık: V`. Zon komutları aynı metin kümesini `N > 2048` ve `kind dış aralık: V` (1..6) ile kullanır.
+  - Aralık dışıysa → `code: "bad_payload"` (SET_SPEED: speed 0..3 dışı; BUILD_ROAD: kind 1..2 dışı, `cells` dizi değil/boş/tekrarlı, hücre harita dışı, sayı `MAX_ROAD_CELLS=512` üstü; yol komutu için `bounds` iletilmedi; ZONE: kind 1..6 dışı, `cells` kısıtları aynı, sayı `MAX_ZONE_CELLS=2048` üstü; CLEAR_ZONE/BULLDOZE: `cells` kısıtları aynı; BUILD_SERVICE: kind 1..8 dışı → `hizmet kind dış aralık: V`, `cells` tek eleman zorunlu → `hizmet yerleşimi tek hücre gerektirir: N`, hücre kısıtları aynı).
+  - Yol doğrulama hata metinleri (INTERFACES sözleşme metni): `harita sınırları iletilmedi`, `hücre dış aralık: N`, `hücre listesi dizi değil`, `hücre listesi boş`, `hücre listesi tekrarlı: N`, `hücre sayısı üst sınır aşıyor: N > 512`, `kind dış aralık: V`. Zon komutları aynı metin kümesini `N > 2048` ve `kind dış aralık: V` (1..6) ile kullanır; hizmet komutu bunlara `hizmet kind dış aralık: V` (1..8) ve `hizmet yerleşimi tek hücre gerektirir: N` eklerini kullanır.
 - **Akış:** `SimClient.enqueue` → worker `ENQUEUE` → sim `applyCommands` (kuyruk + ret listesi + ret olayı) → sonraki `STEP_N` başında otoriter yeniden doğrulama + uygulama. Ret edilen komut kuyruğa girmez; `COMMAND_REJECTED` olayı düşer.
 - **Yol olayları (M3):** `ROAD_BUILT` (`cells=N changed=N kind=K`) ve `ROAD_CLEARED` (`cells=N cleared=N`); olayın tick'i = komutların adım başında toplu işlendiği oyun tick'i.
 - **Zon/bina olayları (M4):** `ZONE_SET` (`cells=N changed=N kind=K`), `ZONE_CLEARED` (`cells=N cleared=N`), `BULLDOZED` (`cells=N removed=N zonesCleared=N`); bina yaşam döngüsü `BUILDING_STARTED`/`BUILDING_COMPLETED`/`BUILDING_LEVEL_UP` (`id= hücre= sev=`) ve `BUILDING_ABANDONED` (`id= stres=N`). Bina seri biçimi sabit sıralı demettir: `[id, cell, kind, level, state, occupancy, readyDay, stressDays]`; `state` 0 inşaat, 1 etkin, 2 terk.
+- **Hizmet/altyapı yerleşimi (M5):** `BUILD_SERVICE` **tek hücreli**dir; `kind` 1..8 = 1 polis istasyonu, 2 hastane, 3 itfaiye, 4 okul, 5 park, 6 elektrik santralı, 7 su pompası, 8 çöp deposu (`SERVICE_POLICE..SERVICE_GARBAGE` sabitleri). applyCommands öncü politikası: hücre yol/zon/bina/hizmet taşıyorsa komut **kuyruğa girmez** (`occupied`), yol-cep yoksa `no_road_access` (tek hücre olduğundan all-or-nothing zon semantiğiyle aynı sonucu verir); adım başında otoriter yeniden doğrulama korunur. Tesis, `BULLDOZE` ile birlikte kaldırılır (`SERVICE_REMOVED cell=`); kuruluma `SERVICE_BUILT cell= kind=` olayı eşlik eder. Tesis seri biçimi sabit sıralı demettir: `[id, cell, kind]`; `serviceVersion` serviceCells içerik değişince artar. Yerleşme/bakım maliyetleri config'te (`SERVICE_COST`, `SERVICE_UPKEEP`) ve M6'da kasaya bağlanır. Kapsama alanı yalnız `SERVICE_COVER_KINDS` (1..5) için üretilir ve **hash'e girmez** (türetilmiş); `SERVICE_COVER_RADIUS` yol-adımı derinliğidir (SYSTEM_SPEC §7). Şebeke: tüketici yetkisi `power`/`water` haritalarına işlenir (SYSTEM_SPEC §8, INTERFACES §3).
 - Sabitler: ret kodu kümesi `RejectionCode = "bad_shape" | "unknown_command" | "bad_payload" | "no_road_access" | "occupied"`; komut kuyruğu sınırı `MAX_PENDING_COMMANDS = 256`, yol komutu hücre sınırı `MAX_ROAD_CELLS = 512`, zon komutu hücre sınırı `MAX_ZONE_CELLS = 2048` (`src/sim-api/config.ts`).
 
 ## 3. Snapshot şeması (M1-M4 — UYGULANMIŞ)
@@ -58,14 +60,19 @@ Snapshot = {
   bytes: ArrayBuffer,        // utf8(json) — worker postMessage transfer listesinde (D-011)
   roads: Uint8Array,         // yol haritası kopyası (M3); transfer listesinde (D-011)
   zones: Uint8Array,         // zon haritası kopyası (M4); transfer listesinde (D-011)
+  serviceCells: Uint8Array,  // hizmet/altyapı haritası, 0 yok / kind 1..8 (M5); transfer listesinde (D-011)
+  power: Uint8Array,         // türetilmiş elektrik hücre şarjı, 0/1 (M5); transfer listesinde (D-011)
+  water: Uint8Array,         // türetilmiş su hücre şarjı, 0/1 (M5); transfer listesinde (D-011)
+  serviceVersion: number,    // serviceCells içerik sürümü (hash'e girmez)
+  garbageBuffer: number,     // çöp pasoğu tamponu (M5)
   rejections: CommandRejection[],
   simStepMs?: number         // yalnız STEP_N yanıtlarında; tanısal, hash'e girmez
 }
 ```
 
-- Kanonik serileştirme anahtar sırası (hash girdisi): `seed, tick, speed, applied, rng, tiles, roads, zones, buildings, nextBuildingId, pending, events`.
-- Takvim alanları (`day`/`period`/`hour`) ve sayaçlar (`zonesVersion`, `roadsVersion`, `buildingsVersion`) türetilmiştir ve hash'e **girmez**. rng durumu **M2'den beri**, yol haritası **M3'ten beri**, zon haritası + bina listesi **M4'ten beri** serileştirme parçasıdır (`roads`/`zones` kanonik formda base64 metin; `buildings` sabit sıralı demet dizisi) — kayıt/yükleme birebir determinizmi için şart; eski kayıtlarda `rng`/`tiles`/`roads`/`zones`/`buildings` yoksa deserialize sırasıyla sıfır-durum / varsayılan harita / boş yol / boş zon / boş bina dizisi kullanır.
-- **M4 altın hash:** boş harita + SYNTHETIC_DEMAND ile 25 gün (setSpeed(3) × 75 adım) koşusunun kilitli karması `207867983b7eb2f7`; şema büyümesi bu karmayı değiştirir ve testteki gerekçe yorumuyla yeniden kilitleme yapılır (tests/unit/golden.test.ts).
+- Kanonik serileştirme anahtar sırası (hash girdisi): `seed, tick, speed, applied, rng, tiles, roads, zones, serviceCells, serviceBuildings, nextServiceId, garbageBuffer, power, water, buildings, nextBuildingId, pending, events`.
+- Takvim alanları (`day`/`period`/`hour`) ve sayaçlar (`zonesVersion`, `roadsVersion`, `buildingsVersion`, `serviceVersion`) türetilmiştir ve hash'e **girmez**. rng durumu **M2'den beri**, yol haritası **M3'ten beri**, zon haritası + bina listesi **M4'ten beri**, hizmet haritası + tesis demetleri + çöp tamponu + türetilmiş `power`/`water` şebeke haritaları **M5'ten beri** serileştirme parçasıdır (`roads`/`zones`/`serviceCells`/`power`/`water` kanonik formda base64 metin; `serviceBuildings`/`buildings` sabit sıralı demet dizisi) — kayıt/yükleme birebir determinizmi için şart; eski kayıtlarda `rng`/`tiles`/`roads`/`zones`/`serviceCells`/`serviceBuildings`/`garbageBuffer`/`power`/`water`/`buildings` yoksa deserialize sırasıyla sıfır-durum / varsayılan harita / boş yol / boş zon / boş hizmet / 0 tampon / türetilmiş şebekenin yeniden hesabı / boş bina dizisi kullanır. `power`/`water` kanonik formdadır ama türetilmiştir: hash'ten önce `refreshInfrastructure` tazeleyerek eski/bozuk kayıt değerini düzeltir (SYSTEM_SPEC §8 "yerel ağlar hash'e girer").
+- **M5 altın hash:** golden.test.ts senaryosunun (seed 42, boş harita, `SET_SPEED 2`, 900 sim tick = 1 oyun günü) kilitli karması `0dc32e7aeb4d7bca`; kilit zinciri: M1 `33ac916964e5046d` → M2 `9ac0b540665fff31` → M3 `935b792161b4b222` → M4 `207867983b7eb2f7` → M5 `0dc32e7aeb4d7bca`. Şema büyümesi bu karmayı değiştirir ve testteki gerekçe yorumuyla yeniden kilitleme yapılır (tests/unit/golden.test.ts). [Düzeltme: M4 girişindeki "25 gün / setSpeed(3) × 75 adım" senaryo tanımı gerçek testle uyuşmuyordu; senaryo buradaki tek ve doğru tanımdır.]
 - Info view alanları yalnız aktif view'a girer (SYSTEM_SPEC §12); M1'de yok.
 
 ## 4. Kayıt şeması (M7'de)

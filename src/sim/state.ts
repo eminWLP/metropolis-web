@@ -4,7 +4,7 @@
  * bölümündedir ve bu yapı ile birebir zincirlidir (SYSTEM_SPEC §14).
  */
 
-import { type Command, type ZoneKind } from "../sim-api/commands";
+import { type Command, type ServiceKind, type ZoneKind } from "../sim-api/commands";
 import {
   DAYS_PER_PERIOD,
   MAP_TILES,
@@ -25,6 +25,8 @@ export type SimEventKind =
   | "BUILDING_COMPLETED"
   | "BUILDING_LEVEL_UP"
   | "BUILDING_ABANDONED"
+  | "SERVICE_BUILT"
+  | "SERVICE_REMOVED"
   | "COMMAND_REJECTED";
 
 /** Bina durum kodlaması: 0 inşaat/yükseltme, 1 etkin, 2 terk (serialize uyumlu). */
@@ -54,6 +56,14 @@ export interface SimEvent {
   readonly detail: string;
 }
 
+/** Hizmet binası (M5): MVP tek hücreli ve anında etkin; yıkım BULLDOZE ile.
+ *  Demet serisi `[id, cell, kind]` (serialize.ts ile birebir). */
+export interface ServiceBuilding {
+  readonly id: number;
+  readonly cell: number;
+  readonly kind: ServiceKind;
+}
+
 export interface SimState {
   readonly seed: number;
   /** Harita kenarı (hücre sayısı tiles * tiles); kayıt şemasının parçasıdır. */
@@ -75,6 +85,18 @@ export interface SimState {
   buildings: Building[];
   nextBuildingId: number;
   buildingsVersion: number;
+  /** Satır-majör hizmet haritası: 0 boş, 1..8 ServiceKind (M5, SYSTEM_SPEC §7). */
+  readonly serviceCells: Uint8Array;
+  serviceBuildings: ServiceBuilding[];
+  nextServiceId: number;
+  serviceVersion: number;
+  /** Şehir çöp tamponu: üretim - toplama birikimi (M5, SYSTEM_SPEC §8). */
+  garbageBuffer: number;
+  /** Türetilmiş şebeke haritaları (0/1 hücre): refreshDerived kurar; kanonik
+   *  serileştirmenin parçasıdır ama komutla doğrudan değişmez (§8: türetilmiş
+   *  lokal ağlar hash'e girer; deterministik recompute şart). */
+  readonly power: Uint8Array;
+  readonly water: Uint8Array;
   pending: Command[];
   applied: number;
   events: SimEvent[];
@@ -104,6 +126,13 @@ export function createSimState(seed: number, tiles: number = MAP_TILES): SimStat
     buildings: [],
     nextBuildingId: 1,
     buildingsVersion: 0,
+    serviceCells: new Uint8Array(tiles * tiles),
+    serviceBuildings: [],
+    nextServiceId: 1,
+    serviceVersion: 0,
+    garbageBuffer: 0,
+    power: new Uint8Array(tiles * tiles),
+    water: new Uint8Array(tiles * tiles),
     pending: [],
     applied: 0,
     events: []

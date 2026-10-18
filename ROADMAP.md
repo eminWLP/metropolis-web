@@ -55,9 +55,12 @@ Gereksinim kimlikleri: `REQUIREMENTS.md`. Mimari onaylandığı için kilometre 
 - **Kalan M4 sonraki dilimleri:** hizmet erişiminin seviye/terk eşiklerine bağlanması M5; gerçek talep formülleri M6; harita büyütmesi M8.
 - **Kapanış kanıtı (GERÇEK SONUÇ):** typecheck exit 0 · lint temiz (depcruise 41 modül, 0 ihlal) · test **110/110 GEÇTİ** · build: simWorker 12,12 kB + index 580,64 kB (gzip 150,15 kB) · e2e **5/5 GEÇTİ (1,9 sn**; yol-cepsiz zon ret `no_road_access` + yol-cepli zon kabul + Z kısayolu) · tarayıcı kanıtı: zon marquee "konut düşük 20 hücre" komutu jesti, hız ×3'te gün ilerleyişinde yerleşen bina kutuları (inşaat + etkin), HUD tick 10487 · gün 12; altın hash `207867983b7eb2f7` (iki bağımsız koşu birebir); süreç PID ile durduruldu, port serbest.
 
-### M5 — Altyapı ve hizmetler
+### M5 — Altyapı ve hizmetler · **KAPANDI (2026-10-18)**
 - Elektrik, su/kanalizasyon, çöp; sağlık/yangın/polis/eğitim/park; kapsama izokronu; problem rozetleri. (FR-UTIL-001/002, FR-SVC-001)
 - **Çıkış:** yetersiz altyapıda bina etkilenir + ikon; kapsama değerleri testli.
+- **Kapanış (GERÇEK SONUÇ) — kararlar:** `BUILD_SERVICE` tek hücre (kind 1..8; öncü `occupied`/`no_road_access` politikası, BULLDOZE'la kaldırım; D-023), şebeke kısıt modeli (türetici yokken serbest; şarjlı yol-komşu şartı; ağırlık-sıralı kesinti; çöp pasoğu; `utilityServed` büyüme kapısı), kapsama izokronu BFS yol-adımı (hash'e girmeyen türetilmiş grid), rozet/çip UX'i + overlay M7'ye erteleme (D-024). Karar defteri: `DECISIONS.md`.
+- **M5 sonrası kalanlar:** hizmet kapsamasının seviye/terk eşiklerine bağlanması (FR-SVC-001 kalan dilimi) M6; gerçek talep formülleri M6; maliyet/kasa bağlantısı M6; info view overlay'leri M7; harita büyütmesi M8.
+- **Kapanış kanıtı (GERÇEK SONUÇ):** typecheck exit 0 · lint temiz (depcruise 45 modül, 0 ihlal) · test **127/127 GEÇTİ** (infrastructure 13 + rules BUILD_SERVICE şekil senaryoları dâhil) · build ok (169 ms; Rolldown chunk uyarısı izlemede) · e2e **8/8 GEÇTİ (3,9 sn)** — çip satırı, G kısayolu santral yerleşimi (çipte `santral 1`), yol hücresine ret; altın hash `0dc32e7aeb4d7bca` (iki bağımsız koşu birebir).
 
 ### M6 — Haneler, ekonomi, talep ve "neden"
 - Haneler, göç, iş eşleşmesi, mutluluk, bütçe/vergi/kredi, talep çubukları + `Explain` bileşeni. (FR-CIT-001/003, FR-ECO-001/002, FR-UI-002/003)

@@ -1,8 +1,9 @@
 /**
- * M4 ana akış: canlı sim (Worker) + arazi + orbit kamera + gün/gece ışık +
- * araçlar (yol M3, zon/yıkım M4). Sim otoriter; ana iş parçacığı istek,
- * ghost önizleme ve çizim yapar (D-013). Dosya bölünmesi AGENTS §4/dosya 100-250:
- * araç durumu toolState.ts, zon derleme zoneTool.ts, fare pointerTools.ts'tedir.
+ * M5 ana akış: canlı sim (Worker) + arazi + orbit kamera + gün/gece ışık +
+ * araçlar (yol M3, zon/yıkım M4, hizmet/altyapı M5). Sim otoriter; ana iş
+ * parçacığı istek, ghost önizleme ve çizim yapar (D-013). Dosya bölünmesi
+ * AGENTS §4/dosya 100-250: araç durumu toolState.ts, zon derleme zoneTool.ts,
+ * hizmet önizleme serviceTool.ts, fare pointerTools.ts'tedir.
  */
 
 import { Raycaster, Vector2, type Mesh } from "three";
@@ -15,24 +16,29 @@ import { createCameraController } from "../render/cameraController";
 import { createRoadLayer, createRoadGhost } from "../render/roads";
 import { createZoneLayer, createZoneGhost } from "../render/zones";
 import { createBuildingLayer } from "../render/buildings";
+import { createServiceLayer } from "../render/services";
 import { generateTerrain } from "../sim/terrain";
+import { SERVICE_PLANT, SERVICE_PUMP } from "../sim-api/commands";
 import { createPacer } from "./pacer";
 import { composeRoadCommand, type RoadToolName } from "./roadTool";
 import {
   composeClearZoneCommand,
   composeZoneCommand
 } from "./zoneTool";
+import { previewService, type ServicePreviewSource } from "./serviceTool";
 import {
   toolLabel,
   toolCategory,
   zoneKindOf,
+  serviceKindOf,
+  SERVICE_NAMES,
   ZONE_NAMES,
   nextToolFrom,
   TOOL_KEYS,
   type ToolId
 } from "./toolState";
 import { bindMapPointer } from "./pointerTools";
-import { createBuildingStream, buildingTuplesNow } from "./snapshotViews";
+import { createBuildingStream, buildingTuplesNow, type BuildingTuple } from "./snapshotViews";
 import { cellsRoadFronted } from "../core/rules";
 import { MAP_TILES, TICKS_PER_DAY } from "../sim-api/config";
 
@@ -81,6 +87,8 @@ const zoneGhost = createZoneGhost(MAP_TILES);
 stage.scene.add(zoneGhost.group);
 const buildingLayer = createBuildingLayer(MAP_TILES);
 stage.scene.add(buildingLayer.group);
+const serviceLayer = createServiceLayer(MAP_TILES);
+stage.scene.add(serviceLayer.group);
 
 const lighting = createLighting(MAP_TILES);
 stage.scene.add(lighting.hemi, lighting.ambient, lighting.sun, lighting.sun.target);
@@ -102,6 +110,17 @@ function pickCellAt(clientX: number, clientY: number): number | null {
   const y = Math.floor(hit.point.z + MAP_TILES / 2);
   if (x < 0 || y < 0 || x >= MAP_TILES || y >= MAP_TILES) return null;
   return y * MAP_TILES + x;
+}
+
+/** Hizmet önizleme kaynağı: snapshot dilimi + bina hücre önbelleği. */
+function serviceSource(): ServicePreviewSource | null {
+  if (snapshot === null) return null;
+  return {
+    roads: snapshot.roads,
+    zones: snapshot.zones,
+    serviceCells: snapshot.serviceCells,
+    buildingCells: buildingCellSet
+  };
 }
 
 /** Geçerli araç için ghost + sebep metni; D-013: önizleme de paylaşımlı
@@ -135,10 +154,25 @@ function previewFor(cells: readonly number[]): void {
     const composed = composeZoneCommand({ id: `preview-${commandSeq}`, tick: snapshot?.tick ?? 0, tool, cells, tiles: MAP_TILES });
     if (composed.ok) {
       zoneGhost.show(cells, 1, true, terrain, 0xe4544a);
-      hud.setHint(`yıkım: ${cells.length} hücre (zon + bina birlikte)`);
+      hud.setHint(`yıkım: ${cells.length} hücre (zon + bina + hizmet birlikte)`);
     } else {
       zoneGhost.show(cells, 1, false, terrain);
       hud.setHint(`geçersiz — ${composed.reason}`);
+    }
+    return;
+  }
+  const serviceKind = serviceKindOf(tool);
+  if (serviceKind !== null) {
+    // Hizmet MVP tek hücre: sürüklemede en son hücre yerleşim adayıdır.
+    const cell = cells[cells.length - 1] ?? 0;
+    const label = SERVICE_NAMES[serviceKind] ?? "hizmet";
+    const verdict = previewService(serviceSource(), cell, serviceKind, MAP_TILES);
+    if (verdict.ok) {
+      zoneGhost.show([cell], 1, true, terrain);
+      hud.setHint(`${label}: 1 hücre hazır (tıkla)`);
+    } else {
+      zoneGhost.show([cell], 1, false, terrain);
+      hud.setHint(`${label} — ret: ${verdict.reason ?? "bilinmeyen"}`);
     }
     return;
   }
@@ -212,6 +246,20 @@ function commitCells(cells: readonly number[]): void {
     enqueueWithFeedback(composed.command, `komut kuyruğa alındı: ${ROAD_NAMES[tool as RoadToolName]} ${cells.length} hücre`);
     return;
   }
+  const serviceKind = serviceKindOf(tool);
+  if (serviceKind !== null) {
+    const cell = cells[cells.length - 1] ?? 0;
+    const verdict = previewService(serviceSource(), cell, serviceKind, MAP_TILES);
+    if (!verdict.ok) {
+      hud.setHint(`hizmet ret: ${verdict.reason ?? "bilinmeyen"}`);
+      return;
+    }
+    enqueueWithFeedback(
+      { id, tick: snapshot?.tick ?? 0, type: "BUILD_SERVICE", payload: { cells: [cell], kind: serviceKind } },
+      `komut kuyruğa alındı: ${SERVICE_NAMES[serviceKind] ?? "hizmet"} 1 hücre`
+    );
+    return;
+  }
   const zoneComposed = composeZoneCommand({ id, tick: snapshot?.tick ?? 0, tool, cells, tiles: MAP_TILES });
   if (!zoneComposed.ok) {
     hud.setHint(`geçersiz — ${zoneComposed.reason}`);
@@ -240,6 +288,9 @@ function clearSingleCell(clientX: number, clientY: number): void {
   hud.setHint("sağ tık: zon silme 1 hücre");
 }
 
+let lastBuildings: readonly BuildingTuple[] = [];
+let buildingCellSet = new Set<number>();
+
 function onSnapshot(next: SimSnapshot): void {
   snapshot = next;
   if (next.roadsVersion !== lastRoadVersion) {
@@ -249,12 +300,48 @@ function onSnapshot(next: SimSnapshot): void {
   zoneLayer.refresh(next.zones, next.zonesVersion, terrain);
   const buildings = buildingStream.consume(next);
   if (buildings !== null) {
+    lastBuildings = buildings;
+    buildingCellSet = new Set(buildings.map((tuple) => tuple[1] ?? 0));
     buildingLayer.refresh(buildings, next.buildingsVersion, terrain);
   }
+  serviceLayer.refresh(
+    next.serviceCells,
+    next.serviceVersion,
+    lastBuildings,
+    next.buildingsVersion,
+    next.power,
+    next.water,
+    next.roads,
+    terrain
+  );
+  hud.setInfra(infraText(next, lastBuildings));
   if (next.simStepMs !== undefined) {
     simMsSmoothed += (next.simStepMs - simMsSmoothed) * SIM_MS_ALPHA;
   }
 }
+
+/** M5 altyapı çip metni: üretici sayısı, karanlık binalar, çöp tamponu. */
+function infraText(next: SimSnapshot, buildings: readonly BuildingTuple[]): string {
+  let plants = 0;
+  let pumps = 0;
+  for (const kind of next.serviceCells) {
+    if (kind === SERVICE_PUMP) pumps += 1;
+    else if (kind === SERVICE_PLANT) plants += 1;
+  }
+  let dark = 0;
+  let dry = 0;
+  for (const tuple of buildings) {
+    const cell = tuple[1] ?? 0;
+    if ((tuple[4] ?? 0) === 2) continue; // terk edilen rozet gürültüsü sayılmaz
+    if (plants > 0 && (next.power[cell] ?? 0) !== 1) dark += 1;
+    if (pumps > 0 && (next.water[cell] ?? 0) !== 1) dry += 1;
+  }
+  const garbage = Math.round(next.garbageBuffer);
+  return (
+    `altyapı: santral ${plants} · pompa ${pumps} · karanlık ${dark} · susuz ${dry} · çöp ${garbage}`
+  );
+}
+
 
 function setSpeed(speed: 0 | 1 | 2 | 3): void {
   commandSeq += 1;

@@ -59,12 +59,16 @@ describe("sim worker mesaj akışı", () => {
     expect(advanced.simStepMs).toBeGreaterThanOrEqual(0);
 
     // Transfer listesindeki buffer'lar mesaj gövdesindeki ile aynı referans:
-    // gerçek worker'da bu bufferlar kopyasız taşınır (json bytes + yol + zon).
+    // gerçek worker'da bu bufferlar kopyasız taşınır (json bytes + yol + zon +
+    // hizmet + türetilmiş şebeke; M5 ile 6 transferable).
     const transfer = inbox[2]!.transfer;
-    expect(transfer).toHaveLength(3);
+    expect(transfer).toHaveLength(6);
     expect(transfer).toContain(advanced.bytes);
     expect(transfer).toContain(advanced.roads.buffer);
     expect(transfer).toContain(advanced.zones.buffer);
+    expect(transfer).toContain(advanced.serviceCells.buffer);
+    expect(transfer).toContain(advanced.power.buffer);
+    expect(transfer).toContain(advanced.water.buffer);
   });
 
   it("BUILD_ROAD worker akışında yolu yazar ve snapshot roads taşır (M3)", () => {
