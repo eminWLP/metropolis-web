@@ -27,14 +27,14 @@ export function handleMessage(request: WorkerRequest, post: Post): void {
       }
       state = createSimState(request.seed);
       const snap = snapshotOf(state, request.id);
-      post(snap, [snap.bytes, snap.roads.buffer as ArrayBuffer]);
+      post(snap, [snap.bytes, snap.roads.buffer as ArrayBuffer, snap.zones.buffer as ArrayBuffer]);
       break;
     }
     case "ENQUEUE": {
       const sim = requireSim(request.id);
       const result = applyCommands(sim, request.commands);
       const snap = snapshotOf(sim, request.id, result.rejections);
-      post(snap, [snap.bytes, snap.roads.buffer as ArrayBuffer]);
+      post(snap, [snap.bytes, snap.roads.buffer as ArrayBuffer, snap.zones.buffer as ArrayBuffer]);
       break;
     }
     case "STEP_N": {
@@ -44,7 +44,7 @@ export function handleMessage(request: WorkerRequest, post: Post): void {
       stepSim(sim, ticks);
       const elapsedMs = performance.now() - start;
       const snap = snapshotOf(sim, request.id);
-      post({ ...snap, simStepMs: elapsedMs }, [snap.bytes, snap.roads.buffer as ArrayBuffer]);
+      post({ ...snap, simStepMs: elapsedMs }, [snap.bytes, snap.roads.buffer as ArrayBuffer, snap.zones.buffer as ArrayBuffer]);
       break;
     }
   }

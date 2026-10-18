@@ -4,10 +4,12 @@
  * bölünmeden büyütülmemeli (satır bütçesi AGENTS §4).
  */
 
-import { validateCommand, type CommandBounds, type ValidatedCommand } from "../core/rules";
+import { validateCommand, cellsRoadFronted, type CommandBounds, type ValidatedCommand } from "../core/rules";
 import { ROAD_NONE } from "../sim-api/commands";
 import type { CommandRejection } from "../sim-api/commands";
-import { MAX_PENDING_COMMANDS, MAX_ROAD_CELLS } from "../sim-api/config";
+import { MAX_PENDING_COMMANDS, MAX_ROAD_CELLS, MAX_ZONE_CELLS, TICKS_PER_DAY } from "../sim-api/config";
+import { growthDay } from "./growth";
+import { applyBulldoze, applyClearZone, applyZone } from "./zones";
 import type { SimEvent, SimState } from "./state";
 
 export interface EnqueueResult {
@@ -15,9 +17,13 @@ export interface EnqueueResult {
   readonly rejections: CommandRejection[];
 }
 
-/** Yol komutlarının fizik sınırları; harita kenarı durumdan, kalan sabittir. */
+/** Komutların fizik sınırları; harita kenarı durumdan, kalan sabittir. */
 function boundsOf(state: SimState): CommandBounds {
-  return { cellCount: state.tiles * state.tiles, maxRoadCells: MAX_ROAD_CELLS };
+  return {
+    cellCount: state.tiles * state.tiles,
+    maxRoadCells: MAX_ROAD_CELLS,
+    maxZoneCells: MAX_ZONE_CELLS
+  };
 }
 
 /** Komutları kuyruğa alır; sim nihai doğrulamayı adım başında yeniden yapar.
@@ -41,6 +47,20 @@ export function applyCommands(state: SimState, inputs: unknown[]): EnqueueResult
       });
       logRejection(state, validated.code, `${validated.commandId}: ${validated.detail}`);
       continue;
+    }
+    if (validated.command.type === "ZONE") {
+      // Zon yalnız yol-cepli hücrede kurulur (SYSTEM_SPEC §6); FR-ROAD-005
+      // no_road_access kodu burada kullanıcıya anında döner (ret kuyruğa girmez).
+      const cells = validated.command.payload.cells;
+      if (!cellsRoadFronted(state.roads, cells, state.tiles)) {
+        rejections.push({
+          commandId: validated.command.id,
+          code: "no_road_access",
+          detail: `hücre=${cells[0]!} yol-cepi yok`
+        });
+        logRejection(state, "no_road_access", `${validated.command.id}: hücre=${cells[0]!} yol-cepi yok`);
+        continue;
+      }
     }
     state.pending.push(validated.command);
     accepted++;
@@ -72,7 +92,13 @@ export function stepSim(state: SimState, ticks: number): void {
       }
       executeCommand(state, revalidated.command);
     }
+    const prevDay = Math.floor(state.tick / TICKS_PER_DAY);
     state.tick += 1;
+    const nextDay = Math.floor(state.tick / TICKS_PER_DAY);
+    if (nextDay !== prevDay) {
+      // Sistem sırası 6: bina yaşam döngüsü (SYSTEM_SPEC §1) — gün sınırlarında.
+      growthDay(state, nextDay);
+    }
   }
 }
 
@@ -112,6 +138,33 @@ function executeCommand(state: SimState, command: ValidatedCommand): void {
       if (cleared > 0) {
         state.roadsVersion += 1;
       }
+      state.applied += 1;
+      break;
+    }
+    case "ZONE": {
+      // Sim nihai politika: yolla araya giren değişiklik olsa da ret eşliyor.
+      const result = applyZone(state, command.payload.cells, command.payload.kind);
+      if (result.rejection !== null) {
+        pushEvent(state, "COMMAND_REJECTED", `${command.id}: ${result.rejection.code} ${result.rejection.detail}`);
+        break;
+      }
+      pushEvent(state, "ZONE_SET", `cells=${command.payload.cells.length} changed=${result.changed} kind=${command.payload.kind}`);
+      state.applied += 1;
+      break;
+    }
+    case "CLEAR_ZONE": {
+      const result = applyClearZone(state, command.payload.cells);
+      if (result.rejection !== null) {
+        pushEvent(state, "COMMAND_REJECTED", `${command.id}: ${result.rejection.code} ${result.rejection.detail}`);
+        break;
+      }
+      pushEvent(state, "ZONE_CLEARED", `cells=${command.payload.cells.length} cleared=${result.changed}`);
+      state.applied += 1;
+      break;
+    }
+    case "BULLDOZE": {
+      const result = applyBulldoze(state, command.payload.cells);
+      pushEvent(state, "BULLDOZED", `cells=${command.payload.cells.length} touched=${result.changed}`);
       state.applied += 1;
       break;
     }

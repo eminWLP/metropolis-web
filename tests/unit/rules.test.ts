@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validateCommand, type CommandBounds } from "../../src/core/rules";
 
 /** Denetimler harita boyutundan bağımsızdır: 8×8 test haritası, hücre üst sınırı 8. */
-const BOUNDS: CommandBounds = { cellCount: 64, maxRoadCells: 8 };
+const BOUNDS: CommandBounds = { cellCount: 64, maxRoadCells: 8, maxZoneCells: 16 };
 
 describe("paylaşımlı saf doğrulama — SET_SPEED (M1 kalıt)", () => {
   it("geçerli komutu onaylar", () => {

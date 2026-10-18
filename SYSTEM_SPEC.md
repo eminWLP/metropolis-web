@@ -74,12 +74,13 @@ Her bölge talebi 0..100 aralığındadır; formül: `D = clamp(Σ w_i · f_i, 0
 
 ## §6 Bina/parsel yaşam döngüsü (FR-BLD-001/002)
 
-- **Zonlar (6):** Konut Düşük (RD), Konut Yoğun (RY), Ticari Düşük (CD), Ticari Yoğun (CY), Sanayi (I), Ofis (O) — M4'te gelir; her hücre tek sondaj.
-- Yol erişimi: zonlarama yalnız yol-cep hücresinde kurulur; erişimsiz hücre inşa isteği üretmez (§15).
+- **Zonlar (6):** Konut Düşük (RD), Konut Yoğun (RY), Ticari Düşük (CD), Ticari Yoğun (CY), Sanayi (I), Ofis (O) — **M4 UYGULANMIŞ**; her hücre tek zon (kodlama 1..6, INTERFACES §2).
+- Yol erişimi: zonlama yalnız yol-cep hücresinde kurulur; erişimsiz hücre inşa isteği üretmez (§15). **M4 uygulama:** politika sim otoritesindedir — yol-cepsiz komut all-or-nothing ret (`no_road_access`); doluluk kapasitesi `LEVEL_CAPACITIES` config'tedir.
 - **Günlük büyüme sınırları:** `k = min(5, floor(D/20))`; `D ≤ 20` → büyüme yok (T8 aritmetiği).
-- **İnşaat süresi:** 2–5 oyun günü (PRNG'den; config aralığı).
-- **Seviye yükselme:** doluluk + talep + hizmet erişimi eşikleri config'te; yükselme inşaat süresi aralığını tekrar kullanır.
-- **Terk:** hizmet yoksunluğu, kirlilik eşiği, vergi eşiği, elektrik/su kesintisi süre eşiği (config); terk edilen bina "boş" durumuna düşer, yıkım komutu dışında durağan; yeniden dolum göç işlemiyle olur.
+- **İnşaat süresi:** 2–5 oyun günü (PRNG'den; config aralığı). Seviye yükseltme aynı aralığı kendi süresi olarak kullanır ve doluluğu korur.
+- **Seviye yükselme:** doluluk + talep + hizmet erişimi eşikleri config'te. **M4 uygulama:** `doluluk ≥ kapasite × 4/5` ve `aile talebi ≥ 50`; hizmet erişimi terimi M5'te bağlanır.
+- **Terk:** hizmet yoksunluğu, kirlilik eşiği, vergi eşiği, elektrik/su kesintisi süre eşiği (config); terk edilen bina "boş" durumuna düşer, yıkım komutu dışında durağan; yeniden dolum göç işlemiyle olur. **M4 uygulama:** yalnız aile talep çöküşü stres kaynağıdır ve mekanizma kapalı başlar (`ABANDON_DEMAND_FLOOR = 0`; config override bu eşik testte kullanılır).
+- **M4 talep köprü:** simülasyondaki talep M6 ekonomisine kadar yapaydır: `SYNTHETIC_DEMAND {R:60, C:40, I:70, O:30}` (config; §5 gerçek formüller devreye girince sabit silinir).
 
 ## §7 Hizmetler (FR-SVC-001; M5)
 

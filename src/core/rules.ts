@@ -1,7 +1,7 @@
 /**
  * Paylaşımlı saf doğrulama (D-013): hem ana iş parçacığı ön-onayı hem sim nihai
  * kararı bu modülü kullanır; sonuç çelişirse sim kazanır. State yoktur.
- * Bu dosya çekirdek katmanındadır ve hiçbir katmanı import etmez; yol komutlarının
+ * Bu dosya çekirdek katmanındadır ve hiçbir katmanı import etmez; komutların
  * fizik sınırları CommandBounds ile çağırandan alınır (core config'e erişemez).
  */
 
@@ -42,14 +42,43 @@ export interface ValidatedRemoveRoad {
   readonly payload: { readonly cells: number[] };
 }
 
-export type ValidatedCommand = ValidatedSetSpeed | ValidatedBuildRoad | ValidatedRemoveRoad;
+export type ValidatedZone = {
+  readonly id: string;
+  readonly tick: number;
+  readonly type: "ZONE";
+  readonly payload: { readonly cells: number[]; readonly kind: 1 | 2 | 3 | 4 | 5 | 6 };
+};
 
-/** Yol komutlarının fizik sınırları; sim-api/config değerlerinden türetilir. */
+export type ValidatedClearZone = {
+  readonly id: string;
+  readonly tick: number;
+  readonly type: "CLEAR_ZONE";
+  readonly payload: { readonly cells: number[] };
+};
+
+export type ValidatedBulldoze = {
+  readonly id: string;
+  readonly tick: number;
+  readonly type: "BULLDOZE";
+  readonly payload: { readonly cells: number[] };
+};
+
+export type ValidatedCommand =
+  | ValidatedSetSpeed
+  | ValidatedBuildRoad
+  | ValidatedRemoveRoad
+  | ValidatedZone
+  | ValidatedClearZone
+  | ValidatedBulldoze;
+
+/** Hücre komutlarının fizik sınırları; sim-api/config değerlerinden türetilir. */
 export interface CommandBounds {
   /** Haritadaki toplam hücre sayısı (tiles * tiles). */
   readonly cellCount: number;
-  /** Tek komutta en fazla hücre (MAX_ROAD_CELLS). */
+  /** Yol komutlarında tek komutta en fazla hücre (MAX_ROAD_CELLS). */
   readonly maxRoadCells: number;
+  /** Zon/bykdoz komutlarında tek komutta en fazla hücre (MAX_ZONE_CELLS). */
+  readonly maxZoneCells: number;
 }
 
 export function validateCommand(input: unknown, bounds?: CommandBounds): Validation {
@@ -90,9 +119,55 @@ export function validateCommand(input: unknown, bounds?: CommandBounds): Validat
       if (kind !== 1 && kind !== 2) {
         return err(id, "bad_payload", `kind dış aralık: ${String(kind)}`);
       }
-      const cells = validateCells(fields["cells"], bounds);
+      const cells = validateCells(fields["cells"], bounds, bounds.maxRoadCells);
       if (cells.ok) {
         return ok({ id, tick, type: "BUILD_ROAD", payload: { cells: cells.list, kind } });
+      }
+      return err(id, cells.code, cells.detail);
+    }
+    case "ZONE": {
+      const fields = payloadFields(payload);
+      if (fields === null) {
+        return err(id, "bad_payload", "payload eksik");
+      }
+      if (bounds === undefined) {
+        return err(id, "bad_payload", "harita sınırları iletilmedi");
+      }
+      const kind = fields["kind"];
+      if (kind !== 1 && kind !== 2 && kind !== 3 && kind !== 4 && kind !== 5 && kind !== 6) {
+        return err(id, "bad_payload", `zon kind dış aralık: ${String(kind)}`);
+      }
+      const cells = validateCells(fields["cells"], bounds, bounds.maxZoneCells);
+      if (cells.ok) {
+        return ok({ id, tick, type: "ZONE", payload: { cells: cells.list, kind } });
+      }
+      return err(id, cells.code, cells.detail);
+    }
+    case "CLEAR_ZONE": {
+      const fields = payloadFields(payload);
+      if (fields === null) {
+        return err(id, "bad_payload", "payload eksik");
+      }
+      if (bounds === undefined) {
+        return err(id, "bad_payload", "harita sınırları iletilmedi");
+      }
+      const cells = validateCells(fields["cells"], bounds, bounds.maxZoneCells);
+      if (cells.ok) {
+        return ok({ id, tick, type: "CLEAR_ZONE", payload: { cells: cells.list } });
+      }
+      return err(id, cells.code, cells.detail);
+    }
+    case "BULLDOZE": {
+      const fields = payloadFields(payload);
+      if (fields === null) {
+        return err(id, "bad_payload", "payload eksik");
+      }
+      if (bounds === undefined) {
+        return err(id, "bad_payload", "harita sınırları iletilmedi");
+      }
+      const cells = validateCells(fields["cells"], bounds, bounds.maxZoneCells);
+      if (cells.ok) {
+        return ok({ id, tick, type: "BULLDOZE", payload: { cells: cells.list } });
       }
       return err(id, cells.code, cells.detail);
     }
@@ -104,7 +179,7 @@ export function validateCommand(input: unknown, bounds?: CommandBounds): Validat
       if (bounds === undefined) {
         return err(id, "bad_payload", "harita sınırları iletilmedi");
       }
-      const cells = validateCells(fields["cells"], bounds);
+      const cells = validateCells(fields["cells"], bounds, bounds.maxRoadCells);
       if (cells.ok) {
         return ok({ id, tick, type: "REMOVE_ROAD", payload: { cells: cells.list } });
       }
@@ -118,7 +193,8 @@ export function validateCommand(input: unknown, bounds?: CommandBounds): Validat
 /** Hücre listesi: dizi, boş değil, üst sınır içinde, her hücre haritada, tekrarsız. */
 function validateCells(
   cells: unknown,
-  bounds: CommandBounds
+  bounds: CommandBounds,
+  maxCells: number
 ): { readonly ok: true; readonly list: number[] } | {
   readonly ok: false;
   readonly code: ValidationErr["code"];
@@ -130,7 +206,7 @@ function validateCells(
   if (cells.length === 0) {
     return { ok: false, code: "bad_payload", detail: "hücre listesi boş" };
   }
-  if (cells.length > bounds.maxRoadCells) {
+  if (cells.length > maxCells) {
     return {
       ok: false,
       code: "bad_payload",
@@ -165,4 +241,26 @@ function ok(command: ValidatedCommand): ValidationOk {
 
 function err(commandId: string, code: ValidationErr["code"], detail: string): ValidationErr {
   return { ok: false, commandId, code, detail };
+}
+
+/**
+ * 4-komşu yol cep kontrolü (SYSTEM_SPEC §6: zon yalnız yol-cep hücresinde
+ * kurulur; FR-ROAD-005 peşinden no_road_access açıklamasını taşır). width
+ * harita kenarıdır; core config'e erişemez, çağıran verir. Yol değeri
+ * komut şemasındaki kodlamadır (1 sokak, 2 cadde).
+ */
+export function cellsRoadFronted(roads: Uint8Array, cells: readonly number[], width: number): boolean {
+  for (const cell of cells) {
+    const rowIndex = cell % width;
+    if (
+      (rowIndex > 0 && roads[cell - 1]! !== 0) ||
+      (rowIndex < width - 1 && roads[cell + 1]! !== 0) ||
+      (cell >= width && roads[cell - width]! !== 0) ||
+      (cell < roads.length - width && roads[cell + width]! !== 0)
+    ) {
+      continue;
+    }
+    return false;
+  }
+  return true;
 }

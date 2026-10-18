@@ -5,7 +5,7 @@
  */
 
 import { validateCommand, type CommandBounds } from "../core/rules";
-import { MAX_ROAD_CELLS } from "../sim-api/config";
+import { MAX_ROAD_CELLS, MAX_ZONE_CELLS } from "../sim-api/config";
 
 export type RoadToolName = "street" | "boulevard" | "clear";
 
@@ -68,7 +68,11 @@ export function composeRoadCommand(
     tiles: number;
   }>
 ): ComposedCommand | ComposedRejection {
-  const bounds: CommandBounds = { cellCount: input.tiles * input.tiles, maxRoadCells: MAX_ROAD_CELLS };
+  const bounds: CommandBounds = {
+    cellCount: input.tiles * input.tiles,
+    maxRoadCells: MAX_ROAD_CELLS,
+    maxZoneCells: MAX_ZONE_CELLS
+  };
   if (input.tool === "clear") {
     const raw = { id: input.id, tick: input.tick, type: "REMOVE_ROAD", payload: { cells: [...input.cells] } };
     const validated = validateCommand(raw, bounds);

@@ -15,8 +15,12 @@ const GOLDEN_SEED = 42;
  *  (INTERFACES §3; kasıtlı şema değişikliği, gerekçe kayıtlı) → 9ac0b540665fff31.
  *  Güncellendi (2026-10-18, M3): yol şeması serileştirmeye eklendi — tiles ve
  *  roads (base64, boş 16×16 dizide bile alan) anahtar sırasına girdi (INTERFACES
- *  §3; kasıtlı şema değişikliği, gerekçe kayıtlı) → 935b792161b4b222. */
-const GOLDEN_HASH = "935b792161b4b222";
+ *  §3; kasıtlı şema değişikliği, gerekçe kayıtlı) → 935b792161b4b222.
+ *  Güncellendi (2026-10-18, M4): zon/bina şeması serileştirmeye eklendi — zones
+ *  (base64), buildings (sabit alan sıralı demet) ve nextBuildingId anahtar
+ *  sırasına girdi (INTERFACES §3; kasıtlı şema değişikliği, gerekçe kayıtlı;
+ *  iki bağımsız koşu birebir aynı değeri üretti) → 207867983b7eb2f7. */
+const GOLDEN_HASH = "207867983b7eb2f7";
 
 describe("altın-seed determinizm (M1 çıkış kanıtı)", () => {
   function scriptedRun(speed: 0 | 1 | 2 | 3): string {

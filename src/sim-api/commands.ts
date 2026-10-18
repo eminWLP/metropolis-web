@@ -10,17 +10,50 @@ import type { SpeedSetting } from "./config";
 export const COMMAND_SET_SPEED = "SET_SPEED" as const;
 export const COMMAND_BUILD_ROAD = "BUILD_ROAD" as const;
 export const COMMAND_REMOVE_ROAD = "REMOVE_ROAD" as const;
+export const COMMAND_ZONE = "ZONE" as const;
+export const COMMAND_CLEAR_ZONE = "CLEAR_ZONE" as const;
+export const COMMAND_BULLDOZE = "BULLDOZE" as const;
 
 export type CommandName =
   | typeof COMMAND_SET_SPEED
   | typeof COMMAND_BUILD_ROAD
-  | typeof COMMAND_REMOVE_ROAD;
+  | typeof COMMAND_REMOVE_ROAD
+  | typeof COMMAND_ZONE
+  | typeof COMMAND_CLEAR_ZONE
+  | typeof COMMAND_BULLDOZE;
 
 /** Yol türü kodlaması; snapshot'taki roads dizisi ile aynı (0 boş, 1 sokak, 2 cadde). */
 export const ROAD_NONE = 0 as const;
 export const ROAD_STREET = 1 as const;
 export const ROAD_BOULEVARD = 2 as const;
 export type RoadKind = typeof ROAD_STREET | typeof ROAD_BOULEVARD;
+
+/** Zon türü kodlaması (SYSTEM_SPEC §6): snapshot'taki zones dizisi ile aynı.
+ *  1 RD (Konut Düşük), 2 RY (Konut Yoğun), 3 CD (Ticari Düşük),
+ *  4 CY (Ticari Yoğun), 5 I (Sanayi), 6 O (Ofis). */
+export const ZONE_NONE = 0 as const;
+export const ZONE_RD = 1 as const;
+export const ZONE_RY = 2 as const;
+export const ZONE_CD = 3 as const;
+export const ZONE_CY = 4 as const;
+export const ZONE_I = 5 as const;
+export const ZONE_O = 6 as const;
+export type ZoneKind = typeof ZONE_RD | typeof ZONE_RY | typeof ZONE_CD | typeof ZONE_CY | typeof ZONE_I | typeof ZONE_O;
+
+/** Bilinen tüm zon türleri (sabit komşu sırası için dolaşım sırası = kod sırası). */
+export const ZONE_KINDS: readonly ZoneKind[] = [ZONE_RD, ZONE_RY, ZONE_CD, ZONE_CY, ZONE_I, ZONE_O];
+
+/** Zon ailesi: R/C/I/O talep sınıfları (SYSTEM_SPEC §5) zon çiftlerine taşınır. */
+export type ZoneFamily = "R" | "C" | "I" | "O";
+export const ZONE_FAMILIES: readonly ZoneFamily[] = ["R", "C", "I", "O"];
+export const ZONE_FAMILY: Readonly<Record<ZoneKind, ZoneFamily>> = {
+  [ZONE_RD]: "R",
+  [ZONE_RY]: "R",
+  [ZONE_CD]: "C",
+  [ZONE_CY]: "C",
+  [ZONE_I]: "I",
+  [ZONE_O]: "O"
+} as const;
 
 export interface SetSpeedPayload {
   readonly speed: SpeedSetting;
@@ -35,7 +68,26 @@ export interface RemoveRoadPayload {
   readonly cells: readonly number[];
 }
 
-export type CommandPayload = SetSpeedPayload | BuildRoadPayload | RemoveRoadPayload;
+export interface ZonePayload {
+  readonly cells: readonly number[];
+  readonly kind: ZoneKind;
+}
+
+export interface ClearZonePayload {
+  readonly cells: readonly number[];
+}
+
+export interface BulldozePayload {
+  readonly cells: readonly number[];
+}
+
+export type CommandPayload =
+  | SetSpeedPayload
+  | BuildRoadPayload
+  | RemoveRoadPayload
+  | ZonePayload
+  | ClearZonePayload
+  | BulldozePayload;
 
 export interface Command {
   readonly id: string;
@@ -44,8 +96,13 @@ export interface Command {
   readonly payload: CommandPayload;
 }
 
-/** core/rules.ts'daki ValidationErr kodları ile birebir aynı küme. */
-export type RejectionCode = "bad_shape" | "unknown_command" | "bad_payload";
+/** Bilinen tüm kodlar: komut reddi + politika retleri (no_road_access M4). */
+export type RejectionCode =
+  | "bad_shape"
+  | "unknown_command"
+  | "bad_payload"
+  | "no_road_access"
+  | "occupied";
 
 export interface CommandRejection {
   readonly commandId: string;

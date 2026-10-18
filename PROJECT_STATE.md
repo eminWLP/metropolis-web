@@ -1,14 +1,14 @@
 # PROJECT_STATE.md
 
-Son güncelleme: 2026-10-18 · Proje: *Metropolis Web (çalışma adı)* · **Belgeler diskte (v0.5); kod: M0 + M1 + M2 canlı (görsel sahnesiyle).**
+Son güncelleme: 2026-10-18 · Proje: *Metropolis Web (çalışma adı)* · **Belgeler diskte (v0.5); kod: M0 + M1 + M2 + M3 (+M3.1) + M4 canlı.**
 
 ## 1. Şu an neredeyiz?
 
 | | |
 |---|---|
-| Faz | Belge seti tamam · Mimari onaylı · **M0-M3 KAPANDI (M3 tam kapanış: Preact HUD, 2026-10-18)** |
-| Sonraki kilometre taşı | **M4 — Zon ve bina yaşam döngüsü** (`ROADMAP.md`); M4 planında Playwright kurulumu + ilk E2E ve ilk git commit |
-| Çalışan bir şey var mı? | **Evet:** canlı deterministik sim + seed'li arazi + orbit kamera + gün/gece ışığı + **yol çizme/silme (fare + klavye, ghost önizleme, ret sebep metni)**; dev HUD; test hattı yeşil (**98 test**) |
+| Faz | Belge seti tamam · Mimari onaylı · **M0-M4 KAPANDI (M4: zon + bina yaşam döngüsü + 10 araç + zon/bina render, 2026-10-18)** |
+| Sonraki kilometre taşı | **M5 — Altyapı ve hizmetler** (`ROADMAP.md`); eşikler: hizmet erişiminin seviye/terk bağlanması |
+| Çalışan bir şey var mı? | **Evet:** canlı deterministik sim + yol + **zon boyama (marquee), yol-cep ret/açma akışı, bina büyümesi (inşaat→etkin→seviye), yıkım**; 10 araç Tab/K/B/X/Z; dev HUD (Preact); test hattı yeşil (**110 test**) + e2e 5 senaryo |
 
 ## 2. Belge durumu
 
@@ -88,6 +88,7 @@ Sahip: *"şu an proje senin… her adımını düşünerek planla; %100 emin olm
 - 2026-10-18 (A seçeneği onayı sonrası): **M2 render temeli ve kamera kapandı** (kanıt: `CHANGELOG.md` [M2.0] ve `ROADMAP.md` M2 bloğu): three.js (D-018 + lisans satırı), rng serileştirmesi (altın güncellendi `9ac0b540665fff31`), seed'li arazi + mesh, tek Güneş gün/gece ışık, orbit kamera (matematik testli), pacer, dev HUD, SET_SPEED kısayolları; test sayısı 35 → **54 (hepsi GEÇTİ)**; depcruise kuralları M2 gerçekliklerine genişletildi; tarayıcıda canvas + HUD + klavye komutu kanıtlandı. Sahibin eski prototipi (Desktop\Metropol) seçenek A uyarınca dokunulmadan öğrenim kaynağı olarak korunuyor.
 - 2026-10-18 (devam): **M3 sim + görsel yol katmanı** (kanıt: `CHANGELOG.md` [M3.0] ve `ROADMAP.md` M3 bloğu): BUILD_ROAD/REMOVE_ROAD komutları (paylaşımlı saf doğrulama + sim otoriter uygulama), yol haritası `Uint8Array` + base64 serileştirme (altın yeniden kilitlendi `935b792161b4b222`), `networks.ts` (bağlantı/bileşen, kavşak, kapasite-tıkanıklık formülü, BFS rota), yol mesh katmanı (arazi düğüm yükseklikli dörtgen şerit) + ghost önizleme + fare L-yolu çizimi + K/B/X araç tuşları + ret sebep ipucu; test sayısı 54 → **98 (hepsi GEÇTİ)**; dev HUD Preact göçü M3 kapanış işi olarak kaldı.
 - 2026-10-18 (devam): **M3 tam kapanış — Preact HUD (D-007)** (kanıt: `CHANGELOG.md` [M3.1]): `src/ui/devHud.tsx` Preact + @preact/signals, dış yüzey korunarak main.ts bağlantısı dokunulmadan göç; runtime bağımlılık ekleme + lisans kaydı; test sayısı 98 → 98; build gzip 139,98 → 148,19 kB (~%1,5 bütçe); tarayıcı canlı HUD + sentetik çizim ipucu ("komut kuyruğa alındı: sokak 8 hücre") + konsol 0 hata; sürec PID ile durduruldu, port serbest. Milestone kilit denetimi FR-PROG-002 (M7) kapsamına alındı.
+- 2026-10-18 (devam): **M4 — Zon ve bina yaşam döngüsü kapandı** (kanıt: `CHANGELOG.md` [M4.0], `ROADMAP.md` M4 bloğu; kararlar `DECISIONS.md` D-019..D-022): ZONE/CLEAR_ZONE/BULLDOZE komutları (all-or-nothing yol-cep politikası simde, `no_road_access`/`occupied`), bina demet şeması + kanonik anahtar sırası büyümesi (altın yeniden kilitlendi `207867983b7eb2f7`, iki bağımsız koşu birebir), günlük büyüme motoru `src/sim/growth.ts` (kota k, inşaat 2..5 gün, doluluk, seviye 4/5+≥50, terk kapalı; yapay talep `SYNTHETIC_DEMAND`), zon/bina görsel katmanları (`src/render/zones.ts` + `buildings.ts`), 10 araç Tab döngüsü + marquee + sağ tık hücre silme (`src/app/toolState.ts` + `zoneTool.ts` + `pointerTools.ts` + `snapshotViews.ts`), ret ipucu dürüstlüğü (`ret: no_road_access` HUD'a yansır); test sayısı 98 → **110 (hepsi GEÇTİ)**; e2e 3 → **5 senaryo (5/5 GEÇTİ)**; build gzip 148,19 → 150,15 kB; tarayıcı kanıtı: zon marquee jesti + hız ×3'te yerleşen bina kutuları (tick 10487 · gün 12); süreç PID ile durduruldu, port serbest.
 - Önceki oturumlar: tasarım dili analizi ve belge taslakları (içeriği bu makineye iletildi — kayıp; §6.1'deki varsayım devreye girecek).
 
 ## 9. Bilinen sorunlar
@@ -104,6 +105,7 @@ Sahip: *"şu an proje senin… her adımını düşünerek planla; %100 emin olm
 5. ~~M3 — Yol ağı~~ → **KAPANDI (tam kapanış 2026-10-18)**: sim + görsel katman `CHANGELOG.md` [M3.0]; Preact HUD göçü [M3.1]. Milestone kilitleri FR-PROG-002 (M7); imleç-bitişik tooltip M4'te (FR-UI-001 kapanışı). Ağırlıklı A* ve gerçek işe gidiş akışı M6'da.
 6. ~~Playwright tarayıcı kurulumu + ilk E2E~~ → **KAPANDI (2026-10-18)**: chromium 156 ikilileri indildi; `tests/e2e/road.spec.ts` 3 senaryo (sahne/HUD, fareyle yol çizimi, B tuşu) **3/3 GEÇTİ**; config'e `webServer` eklendi (otomatik dev sunucusu, reuse 5173). Hedef cihaz (D-014) ölçümü bu makineden bağımsız kalır (izlemede).
 7. ~~Başlangıç commit'i~~ → **KAPANDI (2026-10-18, sahibin "yokken her şeyi yap" yetkisiyle):** `6cf4deb` root-commit (65 dosya; yerel, push yok). Sonraki commit'ler de aynı yetkiyle yerel tutulur.
+8. ~~M4 — Zon ve bina yaşam döngüsü~~ → **KAPANDI (2026-10-18)** (kanıt: `CHANGELOG.md` [M4.0], `ROADMAP.md` M4 bloğu). Hizmet erişimi eşik bağlantısı M5; gerçek talep M6; harita büyütme M8.
 
 ## 11. Devir notu (bir sonraki ajan için)
 

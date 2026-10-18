@@ -1,7 +1,8 @@
 /**
- * M3 ana akış: canlı sim (Worker) + seed'li arazi + orbit kamera + gün/gece
- * ışık + yol araçları (K sokak / B cadde / X sil). Sim otoriter; ana iş
- * parçacığı istek, ghost önizleme ve çizim yapar (persona: D-013 kurallar).
+ * M4 ana akış: canlı sim (Worker) + arazi + orbit kamera + gün/gece ışık +
+ * araçlar (yol M3, zon/yıkım M4). Sim otoriter; ana iş parçacığı istek,
+ * ghost önizleme ve çizim yapar (D-013). Dosya bölünmesi AGENTS §4/dosya 100-250:
+ * araç durumu toolState.ts, zon derleme zoneTool.ts, fare pointerTools.ts'tedir.
  */
 
 import { Raycaster, Vector2, type Mesh } from "three";
@@ -12,31 +13,32 @@ import { createLighting } from "../render/lighting";
 import { createTerrainGroup } from "../render/mapMesh";
 import { createCameraController } from "../render/cameraController";
 import { createRoadLayer, createRoadGhost } from "../render/roads";
+import { createZoneLayer, createZoneGhost } from "../render/zones";
+import { createBuildingLayer } from "../render/buildings";
 import { generateTerrain } from "../sim/terrain";
 import { createPacer } from "./pacer";
+import { composeRoadCommand, type RoadToolName } from "./roadTool";
 import {
-  composeRoadCommand,
-  nextTool,
-  ROAD_TOOL_KEYS,
-  segmentCells,
-  type RoadToolName
-} from "./roadTool";
+  composeClearZoneCommand,
+  composeZoneCommand
+} from "./zoneTool";
+import {
+  toolLabel,
+  toolCategory,
+  zoneKindOf,
+  ZONE_NAMES,
+  nextToolFrom,
+  TOOL_KEYS,
+  type ToolId
+} from "./toolState";
+import { bindMapPointer } from "./pointerTools";
+import { createBuildingStream, buildingTuplesNow } from "./snapshotViews";
+import { cellsRoadFronted } from "../core/rules";
 import { MAP_TILES, TICKS_PER_DAY } from "../sim-api/config";
 
 const BOOT_SEED = 42;
 const FPS_ALPHA = 0.08;
 const SIM_MS_ALPHA = 0.2;
-
-const TOOL_LABELS: Record<RoadToolName, string> = {
-  street: "araç: sokak [K]",
-  boulevard: "araç: cadde [B]",
-  clear: "araç: yol sil [X]"
-};
-const TOOL_NAMES: Record<RoadToolName, string> = {
-  street: "sokak",
-  boulevard: "cadde",
-  clear: "silme"
-};
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) {
@@ -50,6 +52,7 @@ app.style.overflow = "hidden";
 const hud = createDevHud(app);
 const pacer = createPacer();
 const client = new SimClient();
+const buildingStream = createBuildingStream();
 
 let snapshot: SimSnapshot | null = null;
 let requestInFlight = false;
@@ -57,76 +60,197 @@ let fpsSmoothed = 60;
 let frameMsSmoothed = 16;
 let simMsSmoothed = 0;
 let commandSeq = 0;
+let currentTool: ToolId = "street";
+let lastRoadVersion = -1;
 
 const terrain = generateTerrain(BOOT_SEED, MAP_TILES);
 const stage = createStage(app, MAP_TILES);
 const terrainGroup = createTerrainGroup(terrain);
 stage.scene.add(terrainGroup);
 
+/** Raycast hedefi: arazi mesh'i grup değil (M3 referansı: terrainGroup.children[0]). */
+const surfaceMesh = terrainGroup.children[0] as Mesh;
+
 const roadLayer = createRoadLayer(MAP_TILES);
 stage.scene.add(roadLayer.group);
 const roadGhost = createRoadGhost(MAP_TILES);
 stage.scene.add(roadGhost.group);
+const zoneLayer = createZoneLayer(MAP_TILES);
+stage.scene.add(zoneLayer.group);
+const zoneGhost = createZoneGhost(MAP_TILES);
+stage.scene.add(zoneGhost.group);
+const buildingLayer = createBuildingLayer(MAP_TILES);
+stage.scene.add(buildingLayer.group);
 
 const lighting = createLighting(MAP_TILES);
 stage.scene.add(lighting.hemi, lighting.ambient, lighting.sun, lighting.sun.target);
 
 const controller = createCameraController(stage.renderer.domElement, stage.camera, MAP_TILES);
-
-/* Yol aracı durumu: cell indeksleri (satır-majör) */
-const surfaceMesh = terrainGroup.children[0] as Mesh;
 const raycaster = new Raycaster();
 const pointerNdc = new Vector2();
-let currentTool: RoadToolName = "street";
-let dragging = false;
-let dragStartCell: number | null = null;
-let dragCells: number[] = [];
 
-function pickCell(event: PointerEvent): number | null {
-  const rect = stage.renderer.domElement.getBoundingClientRect();
+function pickCellAt(clientX: number, clientY: number): number | null {
+  const dom = stage.renderer.domElement;
+  const rect = dom.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return null;
-  pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-  pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointerNdc, stage.camera);
-  const hits = raycaster.intersectObject(surfaceMesh, false);
-  const hit = hits[0];
+  const hit = raycaster.intersectObject(surfaceMesh, false)[0];
   if (hit === undefined) return null;
-  const cellX = Math.floor(hit.point.x + MAP_TILES / 2);
-  const cellY = Math.floor(hit.point.z + MAP_TILES / 2);
-  if (cellX < 0 || cellY < 0 || cellX >= MAP_TILES || cellY >= MAP_TILES) return null;
-  return cellY * MAP_TILES + cellX;
+  const x = Math.floor(hit.point.x + MAP_TILES / 2);
+  const y = Math.floor(hit.point.z + MAP_TILES / 2);
+  if (x < 0 || y < 0 || x >= MAP_TILES || y >= MAP_TILES) return null;
+  return y * MAP_TILES + x;
 }
 
-function previewFor(cell: number, cells: readonly number[]): void {
-  const kind = currentTool === "boulevard" ? 2 : 1;
-  const composed = composeRoadCommand({
-    id: `preview-${commandSeq}`,
-    tick: snapshot?.tick ?? 0,
-    tool: currentTool,
-    cells: cells.length > 0 ? cells : [cell],
-    tiles: MAP_TILES
-  });
-  if (composed.ok) {
-    roadGhost.show(cells.length > 0 ? cells : [cell], kind, true, terrain);
-    hud.setHint(tooltipFor(cells.length > 0 ? cells : [cell]));
+/** Geçerli araç için ghost + sebep metni; D-013: önizleme de paylaşımlı
+ *  doğrulamayı ve (zonlar) snapshot yollarıyla yol-cep testini kullanır. */
+function previewFor(cells: readonly number[]): void {
+  if (cells.length === 0) {
+    roadGhost.hide();
+    zoneGhost.hide();
+    return;
+  }
+  const tool = currentTool;
+  if (toolCategory(tool) === "road") {
+    const kind: 1 | 2 = tool === "boulevard" ? 2 : 1;
+    const composed = composeRoadCommand({
+      id: `preview-${commandSeq}`,
+      tick: snapshot?.tick ?? 0,
+      tool: tool as RoadToolName,
+      cells,
+      tiles: MAP_TILES
+    });
+    if (composed.ok) {
+      roadGhost.show(cells, kind, true, terrain);
+      hud.setHint(roadTooltip(cells));
+    } else {
+      roadGhost.show(cells, kind, false, terrain);
+      hud.setHint(`geçersiz — ${composed.reason}`);
+    }
+    return;
+  }
+  if (tool === "bulldoze") {
+    const composed = composeZoneCommand({ id: `preview-${commandSeq}`, tick: snapshot?.tick ?? 0, tool, cells, tiles: MAP_TILES });
+    if (composed.ok) {
+      zoneGhost.show(cells, 1, true, terrain, 0xe4544a);
+      hud.setHint(`yıkım: ${cells.length} hücre (zon + bina birlikte)`);
+    } else {
+      zoneGhost.show(cells, 1, false, terrain);
+      hud.setHint(`geçersiz — ${composed.reason}`);
+    }
+    return;
+  }
+  const kind = zoneKindOf(tool);
+  if (kind === null) return;
+  const label = ZONE_NAMES[kind] ?? "zon";
+  const composed = composeZoneCommand({ id: `preview-${commandSeq}`, tick: snapshot?.tick ?? 0, tool, cells, tiles: MAP_TILES });
+  const roadsOk =
+    composed.ok && snapshot !== null && cellsRoadFronted(snapshot.roads, cells, MAP_TILES);
+  if (composed.ok && roadsOk) {
+    zoneGhost.show(cells, kind, true, terrain);
+    hud.setHint(`${label}: ${cells.length} hücre (yol-cepi olmayan hücre ret alır)`);
+  } else if (composed.ok) {
+    zoneGhost.show(cells, kind, false, terrain);
+    hud.setHint(`${label}: ${cells.length} hücre — ret: yol-cepi yok`);
   } else {
-    roadGhost.show(cells.length > 0 ? cells : [cell], kind, false, terrain);
+    zoneGhost.show(cells, kind, false, terrain);
     hud.setHint(`geçersiz — ${composed.reason}`);
   }
 }
 
-function tooltipFor(cells: readonly number[]): string {
-  if (currentTool === "clear") {
-    return `silme: ${cells.length} hücre`;
-  }
+/** Yol önizleme metni (M3 davranışı korunur; maliyet M6'da gerçek bağlanır). */
+function roadTooltip(cells: readonly number[]): string {
+  if (currentTool === "clear") return `silme: ${cells.length} hücre`;
   const kindName = currentTool === "boulevard" ? "cadde" : "sokak";
   const perCell = currentTool === "boulevard" ? 220 : 120; // M6 öncesi dev maliyet birimleri
   return `${kindName}: ${cells.length} hücre · ön-maliyet ${cells.length * perCell} (krediler M6'da bağlanır)`;
 }
 
+const ROAD_NAMES: Readonly<Record<RoadToolName, string>> = {
+  street: "sokak",
+  boulevard: "cadde",
+  clear: "silme"
+};
+
+/** Komutu kuyruğa alır; sim ret döndürürse (ör. no_road_access) ipucu dürüst
+ *  güncellenir (FR-ROAD-005'ın M4 tüketimi). */
+function enqueueWithFeedback(command: unknown, successHint: string): void {
+  void client
+    .enqueue([command])
+    .then((snap) => {
+      const rejection = snap.rejections[0];
+      if (rejection !== undefined) {
+        hud.setHint(`ret: ${rejection.code} — ${rejection.detail}`);
+      } else {
+        hud.setHint(successHint);
+      }
+    })
+    .catch((error: unknown) => {
+      console.error("enqueue hata", error);
+      hud.setHint("komut kuyruğu hatası (konsol)");
+    });
+}
+
+function commitCells(cells: readonly number[]): void {
+  const tool = currentTool;
+  commandSeq += 1;
+  const id = `${tool}-${commandSeq}`;
+  if (toolCategory(tool) === "road") {
+    const composed = composeRoadCommand({
+      id,
+      tick: snapshot?.tick ?? 0,
+      tool: tool as RoadToolName,
+      cells,
+      tiles: MAP_TILES
+    });
+    if (!composed.ok) {
+      hud.setHint(`geçersiz — ${composed.reason}`);
+      return;
+    }
+    enqueueWithFeedback(composed.command, `komut kuyruğa alındı: ${ROAD_NAMES[tool as RoadToolName]} ${cells.length} hücre`);
+    return;
+  }
+  const zoneComposed = composeZoneCommand({ id, tick: snapshot?.tick ?? 0, tool, cells, tiles: MAP_TILES });
+  if (!zoneComposed.ok) {
+    hud.setHint(`geçersiz — ${zoneComposed.reason}`);
+    return;
+  }
+  const kind = zoneKindOf(tool);
+  const toolName = tool === "bulldoze" ? "yıkım" : kind !== null ? ZONE_NAMES[kind] ?? "zon" : "zon";
+  enqueueWithFeedback(zoneComposed.command, `komut kuyruğa alındı: ${toolName} ${cells.length} hücre`);
+}
+
+function clearSingleCell(clientX: number, clientY: number): void {
+  const cell = pickCellAt(clientX, clientY);
+  if (cell === null) return;
+  commandSeq += 1;
+  const composed = composeClearZoneCommand({
+    id: `clear-${commandSeq}`,
+    tick: snapshot?.tick ?? 0,
+    cells: [cell],
+    tiles: MAP_TILES
+  });
+  if (!composed.ok) {
+    hud.setHint(`geçersiz — ${composed.reason}`);
+    return;
+  }
+  void client.enqueue([composed.command]);
+  hud.setHint("sağ tık: zon silme 1 hücre");
+}
+
 function onSnapshot(next: SimSnapshot): void {
   snapshot = next;
-  roadLayer.refresh(next.roads, next.roadsVersion, terrain);
+  if (next.roadsVersion !== lastRoadVersion) {
+    lastRoadVersion = next.roadsVersion;
+    roadLayer.refresh(next.roads, next.roadsVersion, terrain);
+  }
+  zoneLayer.refresh(next.zones, next.zonesVersion, terrain);
+  const buildings = buildingStream.consume(next);
+  if (buildings !== null) {
+    buildingLayer.refresh(buildings, next.buildingsVersion, terrain);
+  }
   if (next.simStepMs !== undefined) {
     simMsSmoothed += (next.simStepMs - simMsSmoothed) * SIM_MS_ALPHA;
   }
@@ -139,7 +263,7 @@ function setSpeed(speed: 0 | 1 | 2 | 3): void {
   ]);
 }
 
-function bindSpeedKeys(): void {
+function bindKeyboard(): void {
   window.addEventListener("keydown", (event) => {
     if (event.code === "Space") {
       if (event.repeat) return;
@@ -154,96 +278,16 @@ function bindSpeedKeys(): void {
     else if (event.code === "Digit3") setSpeed(3);
     else if (event.code === "Tab") {
       event.preventDefault();
-      currentTool = nextTool(currentTool);
-      hud.setTool(TOOL_LABELS[currentTool]);
+      currentTool = nextToolFrom(currentTool);
+      hud.setTool(toolLabel(currentTool));
     } else {
-      const mapped = ROAD_TOOL_KEYS[event.code];
-      if (mapped !== undefined) {
-        currentTool = mapped;
-        hud.setTool(TOOL_LABELS[currentTool]);
+      const tool = TOOL_KEYS[event.code];
+      if (tool !== undefined) {
+        currentTool = tool;
+        hud.setTool(toolLabel(tool));
       }
     }
   });
-}
-
-function bindRoadPointer(): void {
-  const dom = stage.renderer.domElement;
-
-  const onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || event.shiftKey) return; // Shift+sol pan, sağ tuş rotasyon (kamera)
-    const cell = pickCell(event);
-    if (cell === null) return;
-    dragging = true;
-    dragStartCell = cell;
-    dragCells = [cell];
-    // Sentetik test olaylarında pointerId sistemde aktif olmayabilir; çizim
-    // akışını bozmamak için yakalama en iyi çaba ilkesiyle yapılır.
-    try {
-      dom.setPointerCapture(event.pointerId);
-    } catch {
-      /* yakalama zorunlu değil */
-    }
-    event.preventDefault();
-  };
-
-  const onPointerMove = (event: PointerEvent): void => {
-    const cell = pickCell(event);
-    if (cell === null) {
-      if (!dragging) roadGhost.hide();
-      return;
-    }
-    if (!dragging) {
-      previewFor(cell, [cell]);
-      return;
-    }
-    const start = dragStartCell;
-    if (start !== null && cell !== dragCells[dragCells.length - 1] && !dragCells.includes(cell)) {
-      dragCells = segmentCells(
-        { x: start % MAP_TILES, y: (start / MAP_TILES) | 0 },
-        { x: cell % MAP_TILES, y: (cell / MAP_TILES) | 0 },
-        MAP_TILES
-      );
-    }
-    previewFor(dragCells[dragCells.length - 1]!, dragCells);
-  };
-
-  const onPointerUp = (event: PointerEvent): void => {
-    if (dom.hasPointerCapture(event.pointerId)) {
-      dom.releasePointerCapture(event.pointerId);
-    }
-    if (!dragging) return;
-    dragging = false;
-    commandSeq += 1;
-    const composed = composeRoadCommand({
-      id: `road-${commandSeq}`,
-      tick: snapshot?.tick ?? 0,
-      tool: currentTool,
-      cells: dragCells,
-      tiles: MAP_TILES
-    });
-    if (composed.ok) {
-      void client.enqueue([composed.command]);
-      hud.setHint(`komut kuyruğa alındı: ${TOOL_NAMES[currentTool]} ${dragCells.length} hücre`);
-    } else {
-      hud.setHint(`geçersiz — ${composed.reason}`);
-    }
-    dragStartCell = null;
-    dragCells = [];
-  };
-
-  const onPointerCancel = (event: PointerEvent): void => {
-    if (dom.hasPointerCapture(event.pointerId)) {
-      dom.releasePointerCapture(event.pointerId);
-    }
-    dragging = false;
-    dragStartCell = null;
-    dragCells = [];
-  };
-
-  dom.addEventListener("pointerdown", onPointerDown);
-  dom.addEventListener("pointermove", onPointerMove);
-  dom.addEventListener("pointerup", onPointerUp);
-  dom.addEventListener("pointercancel", onPointerCancel);
 }
 
 let previousNow = performance.now();
@@ -293,10 +337,19 @@ function frameLoop(): void {
 void (async () => {
   try {
     onSnapshot(await client.init(BOOT_SEED));
-    hud.setTool(TOOL_LABELS[currentTool]);
-    hud.setHint("fare: sol çizim · Shift+sol pan · sağ döndür");
-    bindSpeedKeys();
-    bindRoadPointer();
+    hud.setTool(toolLabel(currentTool));
+    hud.setHint("fare: sol çizim · Shift+sol pan · sağ döndür · Tab araçlar");
+    bindKeyboard();
+    bindMapPointer(stage.renderer.domElement, {
+      pickCellAt,
+      tiles: MAP_TILES,
+      currentTool: () => currentTool,
+      preview: previewFor,
+      commit: commitCells,
+      clearCell: clearSingleCell
+    });
+    // İlk snapshot'taki binaları da kur (yükleme akışları için gerekli).
+    buildingLayer.refresh(buildingTuplesNow(snapshot!), snapshot!.buildingsVersion, terrain);
     window.addEventListener("resize", () => stage.resize());
     stage.resize();
     requestAnimationFrame(frameLoop);

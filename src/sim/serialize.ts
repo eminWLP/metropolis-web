@@ -1,16 +1,17 @@
-/**
- * Kanonik serileştirme + hash + snapshot (SYSTEM_SPEC §2.4, §14).
- * Anahtar sırası sabit nesne-literal sırasıyla korunur; türetilmiş alanlar
- * (calendar) hash'e girmez. M3: yol haritası kanonik formda base64 metindir
- * (Uint8Array JSON'da deterministik değildir); tabanlı codec aşağıdadır.
- * Snapshot'ta aktarılabilir ArrayBuffer kullanılır (D-011).
- */
-
 import { fnv1a64Text } from "../core/hash";
 import type { CommandRejection } from "../sim-api/commands";
 import { MAP_TILES, type SpeedSetting } from "../sim-api/config";
 import { calendarOf } from "./state";
-import type { SimState } from "./state";
+import type { Building, SimState } from "./state";
+
+/**
+ * Kanonik serileştirme + hash + snapshot (SYSTEM_SPEC §2.4, §14).
+ * Anahtar sırası sabit nesne-literal sırasıyla korunur; türetilmiş alanlar
+ * (calendar, sürüm sayaçları) hash'e girmez. Yol (M3) ve zon (M4) tabloları
+ * kanonik formda base64 metindir (Uint8Array JSON'da deterministik değildir);
+ * binalar M4'te sabit alan sıralı sayı demetleridir. Snapshot'ta aktarılabilir
+ * ArrayBuffer kullanılır (D-011).
+ */
 
 export interface Snapshot {
   readonly id: string;
@@ -27,8 +28,14 @@ export interface Snapshot {
   readonly bytes: ArrayBuffer;
   /** Yol haritası kopyası; worker iletisinde transferable (D-011; M3). */
   readonly roads: Uint8Array;
+  /** Zon haritası kopyası; worker iletisinde transferable (D-011; M4). */
+  readonly zones: Uint8Array;
   /** Yol katmanı sürüm sayacı: hash'e girmez (türetilmiş, tanısal; M3). */
   readonly roadsVersion: number;
+  /** Zon katmanı sürüm sayacı: hash'e girmez (M4). */
+  readonly zonesVersion: number;
+  /** Bina katmanı sürüm sayacı: hash'e girmez (M4). */
+  readonly buildingsVersion: number;
   readonly rejections: CommandRejection[];
   /** Yalnız STEP_N yanıtlarında taşınır; hash'e girmez (tanısal alan). */
   readonly simStepMs?: number;
@@ -110,6 +117,18 @@ export function canonicalSerialize(state: SimState): string {
     rng: [state.rng[0], state.rng[1], state.rng[2], state.rng[3]],
     tiles: state.tiles,
     roads: bytesToBase64(state.roads),
+    zones: bytesToBase64(state.zones),
+    buildings: state.buildings.map((building) => [
+      building.id,
+      building.cell,
+      building.kind,
+      building.level,
+      building.state,
+      building.occupancy,
+      building.readyDay,
+      building.stressDays
+    ]),
+    nextBuildingId: state.nextBuildingId,
     pending: state.pending,
     events: state.events
   });
@@ -136,7 +155,10 @@ export function snapshotOf(state: SimState, id: string, rejections: CommandRejec
     json,
     bytes: buffer,
     roads: state.roads.slice(),
+    zones: state.zones.slice(),
     roadsVersion: state.roadsVersion,
+    zonesVersion: state.zonesVersion,
+    buildingsVersion: state.buildingsVersion,
     rejections
   };
 }
@@ -150,16 +172,35 @@ export function deserializeState(json: string): SimState {
     rng?: number[];
     tiles?: number;
     roads?: string;
+    zones?: string;
+    buildings?: number[][];
+    nextBuildingId?: number;
     pending: [];
     events: [];
   };
   // Anahtar sırası canonicalSerialize ile aynı olmalı (hash tutarlılığı).
-  // tiles/roads M3'ten beri serileştirmenin parçası; eski kayıtlarda yoksa
-  // varsayılan harita boyutu ve boş yol dizisi kullanılır (yeni kayıtla düzelir).
+  // tiles/roads M3'ten beri, zones/buildings M4'ten beri serileştirmenin
+  // parçası; eski kayıtlarda yoksa varsayılan harita ve boş diziler kullanılır
+  // (yeni kayıtla düzelir — eski kayıt uyumu sınanmıştır).
   const tiles =
     typeof parsed.tiles === "number" && Number.isInteger(parsed.tiles) && parsed.tiles > 0
       ? parsed.tiles
       : MAP_TILES;
+  const buildings: Building[] = [];
+  if (Array.isArray(parsed.buildings)) {
+    for (const row of parsed.buildings) {
+      buildings.push({
+        id: row[0] ?? 0,
+        cell: row[1] ?? 0,
+        kind: (row[2] ?? 1) as unknown as Building["kind"],
+        level: row[3] ?? 1,
+        state: (row[4] ?? 0) as unknown as Building["state"],
+        occupancy: row[5] ?? 0,
+        readyDay: row[6] ?? 0,
+        stressDays: row[7] ?? 0
+      });
+    }
+  }
   return {
     seed: parsed.seed,
     tiles,
@@ -172,9 +213,14 @@ export function deserializeState(json: string): SimState {
       parsed.rng?.[3] ?? 0
     ],
     roads: base64ToBytes(typeof parsed.roads === "string" ? parsed.roads : ""),
-    // Sayaç serileştirmenin parçası değildir; yüklemede 0'dan başlar (render -1
-    // başlangıcıyla ilk derlemeyi yine yapar, sürüm çakışması söz konusu değil).
+    zones: base64ToBytes(typeof parsed.zones === "string" ? parsed.zones : ""),
+    buildings,
+    nextBuildingId: typeof parsed.nextBuildingId === "number" ? parsed.nextBuildingId : 1,
+    // Sayaçlar serileştirmenin parçası değildir; yüklemede 0'dan başlar (render
+    // -1 başlangıcıyla ilk derlemeyi yine yapar, sürüm çakışması söz konusu değil).
     roadsVersion: 0,
+    zonesVersion: 0,
+    buildingsVersion: 0,
     pending: parsed.pending,
     applied: parsed.applied,
     events: parsed.events

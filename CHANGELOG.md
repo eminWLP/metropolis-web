@@ -2,6 +2,27 @@
 
 Biçim: Keep a Changelog tarzı; tarihler yereldir. Sürüm etiketleri ROADMAP kilometre taşlarına bağdır.
 
+## [M4.0] — 2026-10-18
+
+### Eklendi
+- **Zon komut ailesi (INTERFACES §2 v0.4, D-019):** `ZONE { cells, kind: 1..6 }` / `CLEAR_ZONE` / `BULLDOZE`; yol-cep politikası sim otoritesinde — all-or-nothing `no_road_access`, farklı tür zonsa binalı hücrede `occupied`, aynı tür boyama sessiz no-op, `RejectionCode` ailesi genişletildi; `CommandBounds = { cellCount, maxRoadCells, maxZoneCells }` (`MAX_ZONE_CELLS=2048`); paylaşımlı `cellsRoadFronted` ana iş parçığı önizlemesinin de aynı kuralı okur (D-013).
+- **Bina yaşam döngüsü (D-020, FR-BLD-001 M4 dilimi):** `src/sim/growth.ts` günlük tek geçiş: tamamla → seviye-yükselt-başlat → terk → inşa-başlat → doluluk; kota `k = min(5, floor(D/20))`, aile sırası R,C,I,O, adaylar satır-majör; inşaat/yükseltme süresi 2..5 gün PRNG; doluluk +1 hane/gün (talep > 20); seviye yükseltme doluluk ≥ kapasite×4/5 + talep ≥ 50, doluluk korunur; terk mekanizması kodlu ama kapalı (`ABANDON_DEMAND_FLOOR=0`, override'la test). **Yapay talep:** `SYNTHETIC_DEMAND {R:60, C:40, I:70, O:30}` (M6 ekonomisinde silinir).
+- **Durum ve serileştirme:** `SimState.zones: Uint8Array` (0 yok / 1..6 tür) + `buildings` listesi (`[id, cell, kind, level, state, occupancy, readyDay, stressDays]`demeti; state 0 inşaat / 1 etkin / 2 terk) + `nextBuildingId` + sayaçlar (`zonesVersion`, `buildingsVersion`); kanonik anahtar sırasına `zones, buildings, nextBuildingId` girdi — **altın-seed yeniden kilitlendi: `207867983b7eb2f7`** (şema büyümesi gerekçeli; iki bağımsız koşu birebir). Snapshot transfer listesi 3 transferable'a çıktı (`bytes, roads, zones`).
+- **Olay günlüğü:** `ZONE_SET`/`ZONE_CLEARED`/`BULLDOZED` + bina döngüsü `BUILDING_STARTED`/`BUILDING_COMPLETED`/`BUILDING_LEVEL_UP`/`BUILDING_ABANDONED`.
+- **Görsel katmanlar:** `src/render/zones.ts` (zon dörtgenleri — renk `ZONE_COLORS`, geçersiz ghost kırmızı, yıkım ghost'u renk-ezer) ve `src/render/buildings.ts` (hücre merkezli kutu binalar — seviye 1,55×/2,1× boy, inşaat iskele tonu 0,45×, terk gri; `dispose` disiplini); `roads.ts`'ten `nodeQuadMesh` + `groundHeightAt` dışa açıldı.
+- **Araç çubuğu genişlemesi (10 araç):** `src/app/toolState.ts` (TOOL_LADDER + Tab döngüsü, ZONE isimleri, K/B/X/Z kısayolları), `src/app/zoneTool.ts` (marquee dikdörtgen hücresi + komut derleme), `src/app/pointerTools.ts` (sol çizim/marquee; sağ tık hareketsizse tek hücre CLEAR_ZONE, kamera döndürme korunur — D-022), `src/app/snapshotViews.ts` (bina akışı `buildingsVersion` kapısıyla).
+- **HUD ipucu dürüstlüğü (FR-ROAD-005 tüketicisi):** ret yanıtları ipucu satırında `ret: kod — detay` olarak gösterilir (`enqueueWithFeedback`); önizleme yol-cepsiz zon için "ret: yol-cepi yok" ister, komut sonrası gerçek ret sim yanıtıyla bildirilir.
+- **MAP_TILES = 16 kilitlendi (D-021):** performans bütçesi 16×16 kanvasında kanıtlandı; büyütme kararı M8'e bağlandı.
+
+### Doğrulama kanıtı (2026-10-18)
+`npm run typecheck` → exit 0 · `npm run lint` → ESLint 0 sorun + depcruise "no dependency violations (41 modules, 77 dependencies)" · `npm run test` → **110/110 GEÇTİ** (98 + growth 12: no_road_access, occupied, no-op boyama, inşaat-gün sınırı, terk-override, seviye yükseltme, BULLDOZE, determinizm, round-trip) · `npm run build` → simWorker 12,12 kB + index 580,64 kB (**gzip 150,15 kB**; 15 MB bütçenin ~%1'i) · **`npm run e2e` → 5/5 GEÇTİ (1,9 sn; üç yol + iki zon senaryosu, gerçek fare/klavye olayları; yol-cepsiz zon `ret: no_road_access`, yol-cepli zon kuyruk ipucu, Z yıkım kısayolu)** · tarayıcı kanıtı: yol çizimi + Tab ile konut zon marquee ("komut kuyruğa alındı: konut düşük 20 hücre" → sim uygulama), hız ×3'te gün ilerleyişinde yerleşen iki bina kutusu (inşaat iskele tonu + etkin), HUD tick 10487 · gün 12 · hız ×3 · fps ~249, konsol 0 hata/uyarı; dev sunucusu PID 32592 ile durduruldu, port 5173 serbest, orphan yok.
+
+### Notlar ve sınırlar
+- Kaynak dosya düzenlemeleri dev sekmesinde tam sayfa yenileme tetikler (Vite); sim durumu sıfırlanır — canlı kanıt akışında sıralama buna göre kuruldu.
+- Rolldown "chunk >500 kB" uyarısı sürüyor (three.js tek paket; izlemede).
+- D-014 hedef cihaz FPS ölçümü gerçek cihazda bekliyor (izlemede).
+- İmleç-bitişik ghost tooltip'i FR-UI-001'in kalan yarısı (M5 öncesi UX dilimi).
+
 ## [M3.1] — 2026-10-18
 
 ### Eklendi

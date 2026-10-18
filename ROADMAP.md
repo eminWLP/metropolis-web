@@ -1,6 +1,6 @@
 # ROADMAP.md
 
-Durum: v0.3 · **M0, M1, M2, M3 KAPANDI (M3 tam kapanış: M3.1'te Preact HUD).** Güncel durum: `PROJECT_STATE.md`.
+Durum: v0.4 · **M0, M1, M2, M3, M4 KAPANDI (M3 tam kapanış: M3.1'te Preact HUD).** Güncel durum: `PROJECT_STATE.md`.
 Gereksinim kimlikleri: `REQUIREMENTS.md`. Mimari onaylandığı için kilometre taşı içeriği bağlayıcıdır; yalnız ölçüm sonuçları değiştirebilir.
 
 **İlke:** Küçük, test edilebilir adımlar. Önce en küçük uçtan uca akış (dikey dilim), sonra genişleme. Her kilometre taşı kapanırken `PROJECT_STATE.md` ve ilgili belgeler güncellenir.
@@ -48,9 +48,12 @@ Gereksinim kimlikleri: `REQUIREMENTS.md`. Mimari onaylandığı için kilometre 
   - **M6 uyarısı:** ağırlıklı A* ve gerçek işe gidiş akışı M6'da (BFS + kapasite/tıkanıklık formülleri tabanı hazır; SYSTEM_SPEC yol satırlarına göre ölçeklenir).
   - **Kapanış kanıtı (GERÇEK SONUÇ):** typecheck exit 0 · lint temiz (depcruise 29 modül, 0 ihlal) · test **98/98 GEÇTİ** · build: simWorker 6,12 kB + index 552 kB (gzip 139,98 kB) · tarayıcı kanıtı: yol çizimi "cadde 7-11 hücre", silme, araç tuş değişimi, ghost ipucu HUD metniyle okundu; gündüz karede yol şeridi + orta şerit görsel kanıt; süreç PID ile durduruldu, port serbest.
 
-### M4 — Zon ve bina yaşam döngüsü
+### M4 — Zon ve bina yaşam döngüsü · **KAPANDI (2026-10-18)**
 - 6 zon, fill/marquee/paint, sağ tık silme, parsel üretimi, inşaat, doluluk, seviye, terk, yıkım. (FR-ZONE-001, FR-BLD-001/002)
 - **Çıkış:** zon yola göre oluşur; talep sabit/yapay kaynaktan beslenebilir; bina yaşam döngüsü testli.
+- **Kapanış (GERÇEK SONUÇ) — kararlar:** zon komut ailesi all-or-nothing yol-cep politikası simde (`no_road_access`/`occupied`; D-019), bina demet şeması `[id, cell, kind, level, state, occupancy, readyDay, stressDays]` ve günlük döngü tamamla→seviye→terk→inşa→doluluk (yapay talep `SYNTHETIC_DEMAND`, terk kapalı başlar; D-020), `MAP_TILES=16` kilitli (D-021), sağ tık zon semantiği (D-022). Karar defteri: `DECISIONS.md`.
+- **Kalan M4 sonraki dilimleri:** hizmet erişiminin seviye/terk eşiklerine bağlanması M5; gerçek talep formülleri M6; harita büyütmesi M8.
+- **Kapanış kanıtı (GERÇEK SONUÇ):** typecheck exit 0 · lint temiz (depcruise 41 modül, 0 ihlal) · test **110/110 GEÇTİ** · build: simWorker 12,12 kB + index 580,64 kB (gzip 150,15 kB) · e2e **5/5 GEÇTİ (1,9 sn**; yol-cepsiz zon ret `no_road_access` + yol-cepli zon kabul + Z kısayolu) · tarayıcı kanıtı: zon marquee "konut düşük 20 hücre" komutu jesti, hız ×3'te gün ilerleyişinde yerleşen bina kutuları (inşaat + etkin), HUD tick 10487 · gün 12; altın hash `207867983b7eb2f7` (iki bağımsız koşu birebir); süreç PID ile durduruldu, port serbest.
 
 ### M5 — Altyapı ve hizmetler
 - Elektrik, su/kanalizasyon, çöp; sağlık/yangın/polis/eğitim/park; kapsama izokronu; problem rozetleri. (FR-UTIL-001/002, FR-SVC-001)

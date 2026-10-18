@@ -123,3 +123,23 @@ Karar değişirse eskisi silinmez; `Yerine geçti: D-xxx` notu eklenir.
 - **Karar:** 3D çatısı **three.js 0.186.x (npm, MIT)** — `three` çalışma-zamanı dep+ `@types/three` devDep. Alternatifler: saf WebGL (maliyet örneksiz; geliştirici süresi), Babylon (daha büyük paket, TS doğal ama ekosistem küçük). three.js seçildi.
 - **Gerekçe:** ARCHITECTURE §7 render planı three.js merkezli yazılmıştı; DESIGN_LANGUAGE kalite stratejisi (ACESFilmic, gölge zinciri, vertex color + atlas) three.js donmanın kendisi öne çıkarılabilir. M2 çıkışı (4×4 harita + orbit kamera) M3 yolları zorunluwić örnek tabana bağlandı. Lisans MIT (GERÇEK SONUÇ: `npm view three license` → MIT, 2026-10-18).
 - **Yetki kaydı:** Sahip yetkisiyle konu dışı (A seçeneği onayı, 2026-10-18 "A seçeneğini seçiyorum başla"); lisans defteri girişi önce yapıldı.
+
+## D-019 — Zon komut ailesi ve yol-cep politikası simde · Kabul (M4)
+- **Karar:** `ZONE{cells, kind 1..6}` / `CLEAR_ZONE` / `BULLDOZE` (satır-majör hücre kümesi); **all-or-nothing**: tüm hücreler yol-cepli değilse komut komple ret (`no_road_access`), bina taşıyan hücreye farklı tür zonsa `occupied`. Yol-cep testi **sim otoritesi** içinde (applyCommands politika katmanı); ana iş parçığı önizlemede aynı kuralı paylaşımlı `cellsRoadFronted` ile tahmin eder (D-013, app snapshot yollarıyla çalışır). Aynı tür yeniden boyama sessiz no-op; BULLDOZE bina+zon'u birlikte kaldırır, yola dokunmaz; CLEAR_ZONE binalı hücrede ret.
+- **Gerekçe:** SYSTEM_SPEC §6 zon kuralı; hayalet ret (öngörülen kabul ama sim ret) M3'te istenmeyen sapma üretir — politika sim otoritesinde kalınca e2e `ret: no_road_access` akışı tek kaynaktan gelir. launch alternatifi (önizleme testini app'te otorite yapmak) çift gerçeklik yaratırdı. Sınırlar: `MAX_ZONE_CELLS=2048`, `CommandBounds{cellCount,maxRoadCells,maxZoneCells}` ayrıştırıldı.
+- **Kanıt:** growth.test.ts 12/12 (no_road_access, occupied, no-op boyama, BULLDOZE, round-trip); e2e zone.spec yol-cepsiz ret + yol-cepli kabul (5/5).
+
+## D-020 — Bina yaşam döngüsü günlük ve yapay talep · Kabul (M4, M6'da bağlanır)
+- **Karar:** Günlük tek döngü: tamamla → seviye-yükselt-başlat → terk → inşa-başlat → doluluk. `k=min(5, floor(D/20))` inşaat kotası (D≤20 yok), aile sırası R,C,I,O, adaylar satır-majör; inşaat süresi 2..5 gün (PRNG int çekilişi span 4, +2); doluluk +1 hane/gün talep eşiği üstünde; seviye yükseltme koşulu **doluluk ≥ kapasitenin 4/5'i ve aile talebi ≥ 50** → seviye +1, durum tekrar inşaata döner (süre 2..5 gün), doluluk korunur; **terk mekanizması kodlu ama M4'te kapalı** (`ABANDON_DEMAND_FLOOR=0`, config override testleri başlatır: stres gün sayacı > eşik ve ABANDON_DAYS_THRESHOLD). Talep M4'te yapay: `SYNTHETIC_DEMAND {R:60,C:40,I:70,O:30}` — ekonomi M6'da gerçek formüle bağlanınca bu sabit silinir.
+- **Gerekçe:** D-008 hane birincil birim; doluluk hane sayısı `occupancy` alanında taşınır (demet `[id,cell,kind,level,state,occupancy,readyDay,stressDays]`); canlı şehir görüntüsü M4 demosuna gerekli, gerçek ekonomi M6 öncesi kilit değil. Terkin kapalı başlaması afaki kayıpları önler; mekanizma testle kanıtlandı (override).
+- **Kanıt:** growth.test.ts: inşaat-gün sınır, terk-override, seviye yükseltme, doluluk, determinizm (altın `207867983b7eb2f7` ikinci koşuda birebir).
+
+## D-021 — HARİTA alanı MAP_TILES=16 M4'te kilitli · Kabul (M4)
+- **Karar:** `MAP_TILES = 16` (256 hücre) render + sim + app tüm katmanda değişmez olarak kilitli; büyüme M8'de ayrı karar konusu.
+- **Gerekçe:** D-014 hedef cihaz (4 çekirdek U-serisi, iGPU) performans bütçesi: zon katmanı + bina mesh dağıtımı kanıt ölçek 16×16'da alındı; 32×32 örnekleme başlangıç FPS kanıtı olmadan genişletilmez.
+- **Kanıt:** M4 build gzip 150,15 kB; browser kanıtı tick 10k @ hız ×3, konsol 0 hata.
+
+## D-022 — Sağ tık semantiği zon aracında hücre silme · Kabul (M4)
+- **Karar:** Zon/yıkım aracı aktifken sağ tık **hareketsizse** tek hücre `CLEAR_ZONE` komutu götürür; sağ sürükleme kamera döndürme olarak kalır. `contextmenu` her koşulda önlenir.
+- **Gerekçe:** FR-ZONE-001 hızlı düzeltme; iki modun ayırt edici sinyali pointer hareket mesafesi (eşik ~6 px). Yol aracında sağ tık tamamı döndürmedir (M3 davranışı korunur).
+- **Kanıt:** browser sentetik contextmenu akışı: ret olmayan hücrede ipucu "sağ tık: zon silme 1 hücre".

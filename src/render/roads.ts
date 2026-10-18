@@ -112,8 +112,10 @@ function collectCells(roads: Uint8Array, kind: RoadKind): number[] {
  * aynı yükseklik) + 2 üçgen. inset > 0 ise dörtgen hücre merkezine doğru
  * küçülür (orta şerit); köşeler düğümde olmadığından yükseklik bilinear
  * örneklenir ve yüzeye lift ile oturtulur.
+ * M4'te zon katmanı da paylaşımlı köşe düğümleri kullandığından bu yardımcı
+ * dışa açıldı (render katman kardeşlik kuralı).
  */
-function nodeQuadMesh(
+export function nodeQuadMesh(
   cells: readonly number[],
   tiles: number,
   terrain: TerrainData,
@@ -182,6 +184,20 @@ function nodeQuadMesh(
 
 function sampleHeight(terrain: TerrainData, nodeCount: number, nodeX: number, nodeY: number): number {
   return (terrain.heights[nodeY * nodeCount + nodeX] ?? 0) * HEIGHT_SCALE_M;
+}
+
+/** Basit iki `<` koruması ile ortak dışa açık yükseklik örneği (M4 binalar). */
+export function groundHeightAt(terrain: TerrainData, x: number, y: number): number {
+  const nodeCount = terrain.tiles + 1;
+  const x0 = Math.max(0, Math.min(nodeCount - 1, Math.floor(x)));
+  const y0 = Math.max(0, Math.min(nodeCount - 1, Math.floor(y)));
+  const tx = Math.max(0, Math.min(1, x - x0));
+  const ty = Math.max(0, Math.min(1, y - y0));
+  const h00 = sampleHeight(terrain, nodeCount, x0, y0);
+  const h10 = sampleHeight(terrain, nodeCount, Math.min(x0 + 1, nodeCount - 1), y0);
+  const h01 = sampleHeight(terrain, nodeCount, x0, Math.min(y0 + 1, nodeCount - 1));
+  const h11 = sampleHeight(terrain, nodeCount, Math.min(x0 + 1, nodeCount - 1), Math.min(y0 + 1, nodeCount - 1));
+  return (h00 * (1 - tx) + h10 * tx) * (1 - ty) + (h01 * (1 - tx) + h11 * tx) * ty;
 }
 
 /** Düğüm ızgarasında bilinear yükseklik (arazi yüzeyine küçük sapma, lift gizler). */
