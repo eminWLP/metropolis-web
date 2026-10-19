@@ -68,11 +68,11 @@ Durum: **v0.1** · Bu belge ajanca yazıldı (sahip yetkisi: `PROJECT_STATE.md` 
 | C8 | Bütçe penceresi | Gelir-gider dökümü |
 | C9 | Mutluluk/istatistik paneli | Fiilen aralık gösterimi |
 | C10 | Politikalar penceresi | MVP genişlemesi (§6.8) |
-| C11 | Gelişim ağacı | Milestone koşulları |
+| C11 | Gelişim ağacı | Milestone koşulları; şehir paneli Gelişim bölümü iddia listesiyle (2026-10-19, FR-PROG-001) |
 | C12 | Kaydet/yükle menüsü | Otomatik kayıt listesi |
 | C13 | Ayarlar | Grafik/ses/i18n/erişilebilirlik |
 | C14 | Bildirim akışı | Kümelenme kuralı TESTING §3 |
-| C15 | Takip edilen vatandaş paneli | FR-CIT-002 |
+| C15 | Takip edilen vatandaş paneli | FR-CIT-002; select + 7 günlük program kaydı (2026-10-19, `ui/CitizenPanel.tsx`) |
 | C16 | Onboarding katmanı | 5 görev |
 | C17 | Toast | Otomatik kayıt bildirimi dahil |
 | C18 | Geliştirici HUD | NFR-OBS-001 |

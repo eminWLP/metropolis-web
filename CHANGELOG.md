@@ -2,6 +2,25 @@
 
 Biçim: Keep a Changelog tarzı; tarihler yereldir. Sürüm etiketleri ROADMAP kilometre taşlarına bağdır.
 
+## [M7 gelişim kilometre taşları, vatandaş günlüğü ve erişilebilirlik] — 2026-10-19
+
+### Eklendi
+- **FR-PROG-001:** `src/sim/milestones.ts` — üç kilometre taşı O(1) türetilmiş hesap (nüfus ≥ 100, 5 hizmet ortalama kapsaması ≥ 1/2, bütçe ≥ 3 dönem + net ≥ 0 + kasa ≥ 0); eşikler `sim-api/config.ts` (`MILESTONE_*`), `CityExplain.milestones` + `MilestoneExplain` tipleri. Koşul metni kilitliyken de görünür; **non-sticky** (yapışkan kilit FR-PROG-002 kapsamında), hash'e girmez.
+- **FR-CIT-002 (C15):** `src/core/program.ts` — `(haneId, gün)` seed'li deterministik çalış/okul/ev işlevi (`state.rng` izole akış, ağırlıklar parametre: `DAILY_PROGRAM_WEIGHTS` 60/20/20); `src/ui/CitizenPanel.tsx` (+ css) — takip edilen hane kimlik satırı, günün programı, son 7 gün kaydı, program olasılıkları; boş durum `aria-live="polite"`; seçim `localStorage` (`metropolis.citizen.tracked.v1`, girdi allowlist) — kanonik kayda girmez (çok oyunculu hash riski sıfır).
+- Snapshot'a türetilmiş `explain.milestones` ve `households` özeti (`HouseholdSummary`); worker→main structured clone'da protokolsüz taşınır (`NETWORK_PROTOCOL_VERSION` değişmez).
+- Şehir paneline Gelişim bölümü: her summary satırında etiket + ulaşıldı/işareti + ilerleme yüzdesi + koşul (kilitliyken de); faktör satırları `factorLine` paylaşımlı.
+- **NFR-A11Y-001 (Adım 4):** `index.html`: `:focus-visible` odak halkası + `prefers-reduced-motion: reduce` altında animasyon/geçiş süresi 0; HUD ipucu `role="status"`; yazma bağlamı yalıtımı (input/textarea/select/contenteditable'da oyun kısayolu devralınmaz); Space artık odaklı denetimi devralmaz; Tab odak gezinmesini yürütür (Shift+Tab geri). `tests/e2e/accessibility.spec.ts` (5 test): TAB sırası + odak halkası, Enter/Space, girdi yalıtımı, reduced-motion eksen kanıtı, 1280×720 kadrajda 6 panel × 15 çift örtüşme denetimi.
+
+### Düzeltildi
+- 1280×720 kadraj testinin bulduğu gerçek hata: HUD üst planda ~226px sürdüğü için "Çevrimiçi oda" paneliyle örtüşüyordu → panel `top:190→250px` (kök neden yorumda).
+
+### Karar notları
+- Vatandaş günlüğü kanonik state'e yazılmadı: iki gerekçe — hash/golden + stateCodec/SAVE_KEYS şema töreni gerektirirdi; ikinci peer farklı hane takip ederse kanonik içerik ayrışıp oda hash'i koparırdı. Türev alma P6/D-008 ile birebir.
+- `tests/e2e/zone.spec.ts` sabit "Tab ×3" varsayımı, vatandaş paneli `<select>`'inin yazma-yalıtımıyla (Tab artık o basışta tool ilerletmez) kırılgallaştı → hedef-araca kenarlı döngü; ret/kuyruk iddiaları korunur.
+
+### Ölçüm ve doğrulama (GERÇEK SONUÇ)
+- typecheck exit 0; lint **106 modül/237 bağımlılık**, 0 ihlal; test **212/212** (30 dosya, `--maxWorkers=1`; golden `f9c13ee90dc3de77` aynen); E2E **25/25**; build 623.62 kB JS / gzip 164.61 kB (500 kB chunk uyarısı önceden varolan/blokaj değil); IP_CHECK_OK.
+
 ## [M7 info view erişilebilirlik — palet ve kontrast denetimi] — 2026-10-19
 
 ### Eklendi

@@ -5,6 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Metropolis Web - deterministik sehir kurma oyunu (iskale)" />
     <title>Metropolis Web</title>
+    <style>
+      /* Klavye gezinmesinde odak halkası görünür kalsın (NFR-A11Y-001, TESTING §5).
+         Paneller satır içi stille kurulur; hiçbiri outline alanını ezmez. */
+      :focus-visible {
+        outline: 2px solid #9fd0ff;
+        outline-offset: 2px;
+      }
+
+      /* prefers-reduced-motion: animasyon ve geçiş süresi 0 saniye (TESTING §5).
+         !important, satır içi sürelerin de önüne geçer. */
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0s !important;
+          animation-delay: 0s !important;
+          transition-duration: 0s !important;
+          transition-delay: 0s !important;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

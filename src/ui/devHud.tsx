@@ -63,7 +63,9 @@ function Hud() {
       {"\n"}
       <span class="hud-infra">{infraLine.value}</span>
       {"\n"}
-      <span class="hud-hint">{hintLine.value}</span>
+      {/* İpucu satırı durum live region'ıdır: ret/kabul mesajları ekran
+          okuyucuya polite duyuruyla ulaşır (NFR-A11Y-001). */}
+      <span class="hud-hint" role="status">{hintLine.value}</span>
     </pre>
   );
 }

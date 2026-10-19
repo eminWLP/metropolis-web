@@ -89,8 +89,29 @@ Sıra (değer/engel ölçütüyle):
    overlay), WCAG kontrast + Machado CVD benzetimi `infoPalette.test.ts` (10 test) ile ölçülü.
    GERÇEK SONUÇ: test **200/200**, E2E **17/17**, lint 102 modül, typecheck 0, IP_CHECK_OK.
 3. **Milestones + vatandaş günlüğü** (FR-PROG-001, FR-CIT-002).
+   **DURUM (2026-10-19): TAMAM** — kilometre taşları türetilmiş explain alanıdır
+   (`sim/milestones.ts`, `CityExplain.milestones`): eşikler config'te (nüfus 100 =
+   FR-BLD-001 ölçütü; kapsam ≥ 1/2 — mutluluk `servicesMean` ile aynı 5 hizmet
+   ortalaması; bütçe ≥ 3 dönem + net ≥ 0 + kasa ≥ 0), koşul metni kilitliyken de
+   görünür; **non-sticky** (koşul türevli, kilit FR-PROG-002 kapsamı). Vatandaş
+   günlüğü **kanonik kayda girmez**: D-008/P6 gereği takip edilen hane için
+   program `core/program.ts` saf işleviyle `(haneId, gün)` seed'inden türetilir
+   (ağırlıklar config: 60/20/20), son 7 gün kaydı C15 panelinde yerelde üretilir;
+   seçim `localStorage`'ta (anahtar `metropolis.citizen.tracked.v1`).
+   Kanonik/hash/SAVE_KEYS değişmedi — golden `f9c13ee90dc3de77` aynen geçti.
+   GERÇEK SONUÇ: unit **212/212**, E2E **25/25**, lint 106 modül, typecheck 0,
+   IP_CHECK_OK.
 4. **Erişilebilirlik + dar ekran** (FR-UI-005, NFR-ACC): klavye odağı, live region,
    1280×720 kadraj; onboarding akışının dar ekran doğrulaması.
+   **DURUM (2026-10-19): TAMAM (kısayol eklemeden)** — FR-UI-005 kısayollar M9+
+   kaldı; bu adım: `:focus-visible` odak halkası, `@media (prefers-reduced-motion:
+   reduce)` ile animasyon/geçiş sıfırlama (index.html), HUD ipucu `role="status"`,
+   yazma bağlamı yalıtımı (input/select'te kısayol devralınmaz), Tab odak
+   gezinmesinin açılması (araç döngüsü korunur), girdi yalıtım denetimi ve 6
+   panel × 15 çift örtüşme denetimi `accessibility.spec.ts` (5 test); kadraj
+   testinde gerçek hata bulundu ve kök nedeni düzeltildi (HUD üst planda ~226px
+   sürdüğü için çevrimiçi paneli `top:190→250px`).
+   GERÇEK SONUÇ: unit **212/212**, E2E **25/25** (içinde a11y 5/5).
 5. **i18n** (FR-UI-004): TR birincil + EN eş; eksik anahtar derleme hatası.
 
 Her adım: birim testi ile başlar, §4 tam zincirle kapanır; `PROJECT_STATE` güncellenir.

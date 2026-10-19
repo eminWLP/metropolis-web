@@ -65,12 +65,18 @@ Snapshot = {
   water: Uint8Array,         // türetilmiş su hücre şarjı, 0/1 (M5); transfer listesinde (D-011)
   serviceVersion: number,    // serviceCells içerik sürümü (hash'e girmez)
   garbageBuffer: number,     // çöp pasoğu tamponu (M5)
+  currentHappiness: number,  // türetilmiş mutluluk skoru (M6); hash'e girmez
+  stats: CityStats,          // türetilmiş toplulaştırma (M6); hash'e girmez
+  explain: CityExplain,      // açıklanabilir faktörler + milestones (M6/M7); hash'e girmez
+  households: HouseholdSummary[], // türetilmiş hane özeti id/buildingId/birthDay/lifeDays (M7); hash'e girmez
   rejections: CommandRejection[],
   simStepMs?: number         // yalnız STEP_N yanıtlarında; tanısal, hash'e girmez
 }
 ```
 
-- Kanonik serileştirme anahtar sırası (hash girdisi): `seed, tick, speed, applied, rng, tiles, roads, zones, serviceCells, serviceBuildings, nextServiceId, garbageBuffer, power, water, buildings, nextBuildingId, pending, events`.
+- **Türetilmiş explain/hane alanları (M7):** `explain.milestones` (`sim/milestones.ts`; eşikler config'te, SYSTEM_SPEC §13, non-sticky) ve snapshot'ın `households` **özet alanı** (`HouseholdSummary` listesi; C15 paneline beslenir) kanonik yazıma, hash'e, ağ protokolüne ve kayıt zarfına **girmez** (worker→main structured clone yeni alanı bedava taşır; `NETWORK_PROTOCOL_VERSION` değişmez). Ad benzerliğine dikkat: kanonik formdaki `households` anahtarı farklı bir şeydir — ham hane demet dizisidir (`[id, buildingId, birthDay, lifeDays, deathBand]`, `serialize.ts`) ve hash'e **girer**.
+
+- Kanonik serileştirme anahtar sırası (hash girdisi; M6 ile genişledi, 2026-10-19'da doğrulandı): `seed, tick, speed, applied, rng, tiles, roads, zones, serviceCells, serviceBuildings, nextServiceId, garbageBuffer, power, water, buildings, nextBuildingId, households, nextHouseholdId, money, happiness, storedHappiness, budget, pending, events`.
 - Takvim alanları (`day`/`period`/`hour`) ve sayaçlar (`zonesVersion`, `roadsVersion`, `buildingsVersion`, `serviceVersion`) türetilmiştir ve hash'e **girmez**. rng durumu **M2'den beri**, yol haritası **M3'ten beri**, zon haritası + bina listesi **M4'ten beri**, hizmet haritası + tesis demetleri + çöp tamponu + türetilmiş `power`/`water` şebeke haritaları **M5'ten beri** serileştirme parçasıdır (`roads`/`zones`/`serviceCells`/`power`/`water` kanonik formda base64 metin; `serviceBuildings`/`buildings` sabit sıralı demet dizisi) — kayıt/yükleme birebir determinizmi için şart; eski kayıtlarda `rng`/`tiles`/`roads`/`zones`/`serviceCells`/`serviceBuildings`/`garbageBuffer`/`power`/`water`/`buildings` yoksa deserialize sırasıyla sıfır-durum / varsayılan harita / boş yol / boş zon / boş hizmet / 0 tampon / türetilmiş şebekenin yeniden hesabı / boş bina dizisi kullanır. `power`/`water` kanonik formdadır ama türetilmiştir: hash'ten önce `refreshInfrastructure` tazeleyerek eski/bozuk kayıt değerini düzeltir (SYSTEM_SPEC §8 "yerel ağlar hash'e girer").
 - **M5 altın hash:** golden.test.ts senaryosunun (seed 42, boş harita, `SET_SPEED 2`, 900 sim tick = 1 oyun günü) kilitli karması `0dc32e7aeb4d7bca`; kilit zinciri: M1 `33ac916964e5046d` → M2 `9ac0b540665fff31` → M3 `935b792161b4b222` → M4 `207867983b7eb2f7` → M5 `0dc32e7aeb4d7bca`. Şema büyümesi bu karmayı değiştirir ve testteki gerekçe yorumuyla yeniden kilitleme yapılır (tests/unit/golden.test.ts). [Düzeltme: M4 girişindeki "25 gün / setSpeed(3) × 75 adım" senaryo tanımı gerçek testle uyuşmuyordu; senaryo buradaki tek ve doğru tanımdır.]
 - Snapshot `power`/`water` hücre alanları bağlı haritayı taşır; elektrik/su görünümü seçilince render bunları sınıflandırır. Kaynak yokken sim bu altyapıya kısıt uygulamaz, UI bunu arıza diye boyamaz. Arazi değeri render katmanında D-028 formülüyle türetilir; snapshot/state/hash alanı değildir. Alan seçici aktarım optimizasyonu açıktır.

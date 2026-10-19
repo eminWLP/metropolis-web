@@ -234,3 +234,17 @@ export const DEFAULT_CONFIG: SimConfigDefaults = {
   roadCapacityBoulevard: ROAD_CAPACITY_BOULEVARD,
   roadCongestionK: ROAD_CONGESTION_K
 };
+
+/** Kilometre taşları (FR-PROG-001; D-010: hepsi config): nüfus ölçütü
+ *  FR-BLD-001 ilk-100-nüfus eşiğiyle aynı; kapsam oranı mutluluk
+ *  servicesMean ile aynı 5 hizmet ortalamasıdır (SYSTEM_SPEC §13). */
+export const MILESTONE_POPULATION_TARGET = 100;
+export const MILESTONE_COVERAGE_NUM = 1;
+export const MILESTONE_COVERAGE_DEN = 2;
+export const MILESTONE_BUDGET_MIN_PERIOD = 3;
+export const MILESTONE_BUDGET_MIN_NET = 0;
+export const MILESTONE_BUDGET_MIN_MONEY = 0;
+
+/** Günlük program ağırlıkları (FR-CIT-002, SYSTEM_SPEC §9): çalış/okul/ev;
+ *  toplamı pozitif olmalı (core/program.ts parametre alır, config import etmez). */
+export const DAILY_PROGRAM_WEIGHTS = { work: 60, school: 20, home: 20 } as const;

@@ -1,0 +1,8 @@
+.citizen-panel{max-width:420px;max-height:38vh;overflow:auto;padding:10px 14px;border:1px solid rgba(140,170,220,.3);border-radius:8px;background:rgba(10,14,26,.92);color:#d8e6ff;font:12px/1.5 system-ui,sans-serif;pointer-events:auto}
+.citizen-title{display:block;margin:0 0 6px;font-size:14px}
+.citizen-select{width:100%;min-height:28px;margin:0 0 6px;padding:3px 6px;background:#20354f;color:#eff6ff;border:1px solid #6680a1;border-radius:5px;font:12px system-ui}
+.citizen-panel p{margin:4px 0}
+.citizen-panel ul{margin:4px 0;padding-left:18px}
+.citizen-panel li{margin:2px 0}
+.citizen-panel h3{margin:8px 0 4px;font-size:13px}
+.citizen-empty{color:#b9c9df}

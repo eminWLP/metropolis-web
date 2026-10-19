@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * M4 E2E: zon akışı — yol-cepsiz zon ret alır (no_road_access), yol-cepli
@@ -6,6 +6,19 @@ import { expect, test } from "@playwright/test";
  * NOT: canvasta perspektif nedeniyle hücre eşleme görüntüye bağımlıdır;
  * ret/kabul metinleri küçük sürüklemelerle stabil tutulur.
  */
+
+/** Tab döngüsünü panellerin odağazincirine ezdirmeyecek şekilde hedef araca
+ *  ilerletir: girdi/select odaklı basış araç ilerletmez (NFR-A11Y yazma
+ *  yalıtımı), bu yüzden basış sayısı sabit değil döngüye bağlıdır.
+ *  Ariyet sınırlı: arabaşka tur (TOOL_LADDER) uzunluğu 18'dir. */
+async function tabToTool(page: Page, label: string, maxPresses = 30): Promise<void> {
+  for (let press = 0; press < maxPresses; press++) {
+    const tool = (await page.locator(".hud-tool").textContent()) ?? "";
+    if (tool.includes(label)) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error(`Tab döngüsü ${maxPresses} basışta "${label}" aracına ulaşamadı`);
+}
 
 test("yol-cepsiz zon ret alır; yol-cepli zon kuyruğa girer", async ({ page }) => {
   await page.goto("/");
@@ -17,8 +30,8 @@ test("yol-cepsiz zon ret alır; yol-cepli zon kuyruğa girer", async ({ page }) 
   const cx = box!.x + box!.width / 2;
   const cy = box!.y + box!.height / 2;
 
-  // 1) Yol yokken zon: Tab ile sokak → cadde → sil → konut düşük (3 kez)
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+  // 1) Yol yokken zon: Tab döngüsüyle konut düşük aracına ulaşılır.
+  await tabToTool(page, "konut düşük");
   await expect(page.locator(".hud-tool")).toContainText("konut düşük", { timeout: 5000 });
 
   await page.mouse.move(cx, cy);
@@ -38,11 +51,11 @@ test("yol-cepsiz zon ret alır; yol-cepli zon kuyruğa girer", async ({ page }) 
   await page.mouse.up();
   await expect(page.locator(".hud-hint")).toContainText("komut kuyruğa alındı: sokak", { timeout: 5000 });
 
-  // 3) Tab ×3 ile konut düşük; yol-cepli kısa marquee (yol satırı ±1 içinde).
+  // 3) Tab döngüsüyle konut düşük; yol-cepli kısa marquee (yol satırı ±1 içinde).
   // Yarış disiplini: zon komutu enqueue anında sim'in ÖNCÜ frontage kontrolünden
   // geçer — yol komutu hâlâ kuyruktaysa ret döner. Bu yüzden önce ghost ipucu
   // retten çıkana dek (yol icra olana dek) yoklanır, sonra çizilir.
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+  await tabToTool(page, "konut düşük");
   await expect(page.locator(".hud-tool")).toContainText("konut düşük", { timeout: 5000 });
 
   const deadline = Date.now() + 10000;

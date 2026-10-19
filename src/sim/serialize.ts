@@ -1,7 +1,7 @@
 import { fnv1a64Text } from "../core/hash";
 import type { CommandRejection } from "../sim-api/commands";
 import type { SpeedSetting } from "../sim-api/config";
-import type { CityExplain, CityStats } from "../sim-api/explain";
+import type { CityExplain, CityStats, HouseholdSummary } from "../sim-api/explain";
 import { refreshInfrastructure } from "./infrastructure";
 import { calendarOf } from "./state";
 import type { SimState } from "./state";
@@ -10,6 +10,7 @@ export { base64ToBytes, bytesToBase64 } from "./base64";
 import { cityProfile } from "./city";
 import { computeDemand } from "./demand";
 import { computeHappiness } from "./happiness";
+import { computeMilestones } from "./milestones";
 
 /**
  * Kanonik serileştirme + hash + snapshot (SYSTEM_SPEC §2.4, §14).
@@ -59,6 +60,8 @@ export interface Snapshot {
   /** Türetilmiş toplulaştırma + açıklama paketi (M6): hash'e girmez. */
   readonly stats: CityStats;
   readonly explain: CityExplain;
+  /** Takip paneli için türetilmiş hane özeti (FR-CIT-002): hash'e girmez. */
+  readonly households: readonly HouseholdSummary[];
   readonly rejections: CommandRejection[];
   /** Yalnız STEP_N yanıtlarında taşınır; hash'e girmez (tanısal alan). */
   readonly simStepMs?: number;
@@ -149,7 +152,8 @@ export function snapshotOf(state: SimState, id: string, rejections: CommandRejec
       fire: profile.covers.fire,
       education: profile.covers.education,
       park: profile.covers.park
-    }
+    },
+    milestones: computeMilestones(state, profile)
   };
   return {
     id,
@@ -177,6 +181,12 @@ export function snapshotOf(state: SimState, id: string, rejections: CommandRejec
     currentHappiness: happiness.score,
     stats,
     explain,
+    households: state.households.map((household) => ({
+      id: household.id,
+      buildingId: household.buildingId,
+      birthDay: household.birthDay,
+      lifeDays: household.lifeDays
+    })),
     rejections
   };
 }

@@ -125,8 +125,10 @@ Her bölge talebi 0..100 aralığındadır; formül: `D = clamp(Σ w_i · f_i, 0
 
 ## §13 Gelişim / milestone (FR-PROG-001/002; M7)
 
-- MVP'de 3 milestone: nüfus eşiği, hizmet kapsaması oranı, bütçe istikrarı (tümü config eşikleri).
-- Gelişim ağacı MVP'de düz listeydi; koşullar `explain` kaydıyla gösterilir; kilitli öğenin koşulu her zaman görünür.
+- MVP'de 3 milestone: nüfus eşiği, hizmet kapsaması oranı, bütçe istikrarı (tümü config eşikleri). **Uygulama (2026-10-19):** eşikler `sim-api/config.ts`'te — `MILESTONE_POPULATION_TARGET=100` (FR-BLD-001 ilk-100-nüfus ölçütüyle aynı), `MILESTONE_COVERAGE_NUM/DEN=1/2` (5 hizmetin konut payı ortalaması ≥ %50; mutluluktaki `servicesMean` ile aynı metriği paylaşır), `MILESTONE_BUDGET_MIN_PERIOD=3` + `net ≥ 0` + `kasa ≥ 0`.
+- Milestone'lar **türetilmiş** veridir: `sim/milestones.ts` O(1) hesap, `explain.milestones` snapshot alanı; hash'e ve kanonik kayda **girmez**. **Non-sticky** kararı: koşul anlık türevdir — nüfus gerilerse gösterim geri döner; yapışkan kilit istenirse kanonik sayaç gerekir ve o FR-PROG-002 (8 milestone ağacı, MVP genişlemesi) işidir (gold hash/mainline disiplin değişiklik gerektirir).
+- Gelişim ağacı MVP'de düz listedir; koşullar `explain` kaydıyla gösterilir ve **kilitli öğenin koşulu her zaman görünür** (şehir paneli Gelişim bölümü, `ui/Explain.tsx`).
+- Günlük program (§9 sözleşmesi, FR-CIT-002/Adım 3 uygulaması): `(householdId, gün)` seed'iyle `core/program.ts` saf işlevi çalış/okul/ev seçer; ağırlıklar `DAILY_PROGRAM_WEIGHTS` (`60/20/20`, config) parametre geçilir — core leaf kalır. Yalnız **takip edilen** hane için üretilir (P6); C15 paneli son 7 günü snapshot.day'den yerelde türetir; program **state'e yazılmaz** (D-006), seçim `localStorage` tercihdir (çok oyunculu hash'e giremez).
 
 ## §14 Kayıt ve yükleme (FR-SAVE-001/002/003; M7)
 

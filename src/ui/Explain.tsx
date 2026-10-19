@@ -9,7 +9,7 @@ export interface ExplainProps {
   readonly happiness: number;
 }
 
-function factorLine(item: ExplainFactor): string {
+export function factorLine(item: ExplainFactor): string {
   const value = Number.isFinite(item.value) ? item.value.toFixed(2) : "0.00";
   return `${item.name}: ${value} × ${item.weight} = ${item.contribution}`;
 }
@@ -30,6 +30,12 @@ export default function Explain({ stats, explain, money, happiness }: ExplainPro
           <p>Vergi: konut {explain.budget.taxR}, ticaret {explain.budget.taxCd + explain.budget.taxCy}, sanayi {explain.budget.taxI}, ofis {explain.budget.taxO}</p>
           <p>Bakım {explain.budget.upkeep} · Faiz {explain.budget.loanInterest}</p>
         </section>
+        <section><h3>Gelişim</h3>{explain.milestones.map((item) => (
+          <details key={item.id}>
+            <summary class="explain-header">{item.label} · {item.achieved ? "ulaşıldı" : "—"} · {Math.round(item.progress * 100)}% · {item.condition}</summary>
+            <ul>{item.factors.map((factor) => <li key={factor.name}>{factorLine(factor)}</li>)}</ul>
+          </details>
+        ))}</section>
         </div>
       </details>
     </section>

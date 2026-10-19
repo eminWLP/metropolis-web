@@ -50,6 +50,7 @@ import { CitySaveController } from "./saveController";
 import { createInfoOverlay } from "../render/infoOverlay";
 import type { InfoViewKind } from "../render/infoViewData";
 import { createOnboardingPanel } from "../ui/onboardingPanel";
+import { createCitizenPanel } from "../ui/CitizenPanel";
 
 const BOOT_SEED = 42;
 const FPS_ALPHA = 0.08;
@@ -66,8 +67,13 @@ app.style.overflow = "hidden";
 
 const hud = createDevHud(app);
 const cityPanel = document.createElement("div");
-cityPanel.style.cssText = "position:absolute;top:12px;right:12px;z-index:20;max-width:460px;pointer-events:none";
+// Açık şehir paneli ile C15 vatandaş paneli aynı sağ sütunda alt alta akar
+// (1280×720'de taşma ve üst üste binme yok).
+cityPanel.style.cssText = "position:absolute;top:12px;right:12px;z-index:20;max-width:460px;pointer-events:none;display:flex;flex-direction:column;gap:8px";
 app.appendChild(cityPanel);
+const explainMount = document.createElement("div");
+cityPanel.appendChild(explainMount);
+const citizenPanel = createCitizenPanel(cityPanel);
 const onboarding = createOnboardingPanel(app);
 cityPanel.addEventListener("click", (event) => {
   if (event.target instanceof Element && event.target.closest(".explain-header") !== null) {
@@ -351,7 +357,8 @@ function onSnapshot(next: SimSnapshot): void {
   onboarding.update(next);
   refreshInfoView(next);
   citySaves.onSnapshot(next, multiplayer?.sessionActive ?? false, hud.setHint);
-  render(Explain({ stats: next.stats, explain: next.explain, money: next.money, happiness: next.currentHappiness }), cityPanel);
+  render(Explain({ stats: next.stats, explain: next.explain, money: next.money, happiness: next.currentHappiness }), explainMount);
+  citizenPanel.update(next);
   if (next.roadsVersion !== lastRoadVersion) {
     lastRoadVersion = next.roadsVersion;
     roadLayer.refresh(next.roads, next.roadsVersion, terrain);
@@ -424,10 +431,23 @@ function setSpeed(speed: 0 | 1 | 2 | 3): void {
     .catch((error: unknown) => hud.setHint(error instanceof Error ? `ret: ${error.message}` : "hız komutu gönderilemedi"));
 }
 
+/** Metin girdisi bağlamında hiçbir oyun kısayolu devralınmaz; yazma ve Tab
+ *  gezinmesi tarayıcının kalır (WCAG 2.1.1 — aksi halde oda kodu yazmak
+ *  bile araç/hız değiştirir). */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
+}
+
 function bindKeyboard(): void {
   window.addEventListener("keydown", (event) => {
+    if (isTypingTarget(event.target)) return;
     if (event.code === "Space") {
       if (event.repeat) return;
+      // Boşluk odaklı denetimi etkinleştirir; hız anahtarı yalnızca odak bir
+      // denetimde değilken devralınır (aksi halde paneller klavyeyle çalışmaz).
+      if (event.target instanceof HTMLElement && event.target.closest("button, summary, a[href]") !== null) return;
       event.preventDefault();
       const nextSpeed: 0 | 1 = (snapshot?.speed ?? 1) === 0 ? 1 : 0;
       setSpeed(nextSpeed);
@@ -438,7 +458,10 @@ function bindKeyboard(): void {
     else if (event.code === "Digit2") setSpeed(2);
     else if (event.code === "Digit3") setSpeed(3);
     else if (event.code === "Tab") {
-      event.preventDefault();
+      // preventDefault yok: Tab artık odak gezinmesini de yürütür (TESTING §5).
+      // Araç döngüsü korunur — zon araçlarının başka seçicisi yok —; Shift+Tab
+      // yalnız geri gezinme olarak kalır.
+      if (event.shiftKey) return;
       currentTool = nextToolFrom(currentTool);
       hud.setTool(toolLabel(currentTool));
     } else {

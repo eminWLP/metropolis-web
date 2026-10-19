@@ -146,4 +146,16 @@ describe("sim worker mesaj akışı", () => {
 
     expect(restored.inbox.at(-1)!.message.hash).toBe(expected.hash);
   });
+
+  it("INIT ve STEP_N snapshot'ı explain.milestones ve hane özetini taşır", () => {
+    const { inbox, post } = capture();
+    handleMessage({ kind: "INIT", id: "ms1", seed: 6 }, post);
+    handleMessage({ kind: "STEP_N", id: "ms2", ticks: 5 }, post);
+    const init = inbox[0]!.message;
+    expect(init.explain.milestones).toHaveLength(3);
+    expect(init.households).toEqual([]);
+    const advanced = inbox[1]!.message;
+    expect(advanced.explain.milestones.every((item) => item.condition.length > 0)).toBe(true);
+    expect(Array.isArray(advanced.households)).toBe(true);
+  });
 });

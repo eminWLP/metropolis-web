@@ -16,7 +16,9 @@ export function createMultiplayerPanel(
 ): MultiplayerPanel {
   const panel = document.createElement("section");
   panel.setAttribute("aria-label", "Çevrimiçi oda");
-  panel.style.cssText = "position:absolute;left:12px;top:190px;z-index:30;width:270px;padding:12px;background:rgba(10,14,26,.92);color:#d8e6ff;border:1px solid rgba(140,170,220,.35);border-radius:8px;font:13px/1.5 system-ui;";
+  // Üst konum HUD kutusunun altıdır: HUD 10 satır (~226px, #app üst kenarı
+  // dahil) sürüp 190px'te Çevrimiçi oda paneliyle çakışıyordu (1280×720 kadraj testi).
+  panel.style.cssText = "position:absolute;left:12px;top:250px;z-index:30;width:270px;padding:12px;background:rgba(10,14,26,.92);color:#d8e6ff;border:1px solid rgba(140,170,220,.35);border-radius:8px;font:13px/1.5 system-ui;";
   const title = document.createElement("strong");
   title.textContent = "Çevrimiçi şehir";
   panel.appendChild(title);

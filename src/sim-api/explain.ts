@@ -62,4 +62,26 @@ export interface CityExplain {
   readonly housing: { readonly capacity: number; readonly occupied: number; readonly free: number };
   readonly utilities: { readonly power: number; readonly water: number };
   readonly services: { readonly police: number; readonly health: number; readonly fire: number; readonly education: number; readonly park: number };
+  readonly milestones: readonly MilestoneExplain[];
+}
+
+/** Tek kilometre taşı (FR-PROG-001; SYSTEM_SPEC §13): koşul metni her zaman
+ *  görünür — kilitliyken de —; ilerleme 0..1; faktörler hesap girdisini açıklar. */
+export interface MilestoneExplain {
+  readonly id: "population" | "coverage" | "budget";
+  /** Türkçe UI etiketi. */
+  readonly label: string;
+  readonly achieved: boolean;
+  readonly progress: number;
+  readonly condition: string;
+  readonly factors: readonly ExplainFactor[];
+}
+
+/** Takip edilen vatandaş paneli için türetilmiş hane özeti (FR-CIT-002):
+ *  snapshot'a taşınır, hash'e ve kanonik kayda girmez. */
+export interface HouseholdSummary {
+  readonly id: number;
+  readonly buildingId: number;
+  readonly birthDay: number;
+  readonly lifeDays: number;
 }

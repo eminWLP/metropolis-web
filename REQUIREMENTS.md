@@ -49,7 +49,7 @@ Durum: **v0.1** · Bu belge ajanca yazıldı (sahip yetkisi: `PROJECT_STATE.md` 
 | FR-SVC-001 | Hizmetler + kapsama | M | P1 | M5 | 5 hizmet; isokron; problem rozeti |
 | FR-SVC-002 | Hizmet yükseltmeleri | S | P5 | MVP genişlemesi | Tier başına kapasite artışı |
 | FR-CIT-001 | Haneler, göç, iş | M | P1 | M6 | Hane birincil birim (D-008); program seed §9 |
-| FR-CIT-002 | Takip edilen vatandaş | M | P4 | M7 | Günlük kayıt + panel (C15) |
+| FR-CIT-002 | Takip edilen vatandaş | M | P4 | M7 | Günlük kayıt + panel (C15); 7 günlük türevli program kaydı tamam (2026-10-19, `core/program.ts` + `ui/CitizenPanel.tsx`) |
 | FR-CIT-003 | Mutluluk metrik | M | P2 | M6 | Fiilen aralık [26,88] (SYSTEM_SPEC §9) |
 | FR-CIT-004 | Mahalle Panosu | S | P5 | MVP genişlemesi | Özgün sosyal akış |
 | FR-ECO-001 | RCI talep | M | P2 | M6 | Oransal terimler (T9); explain kaydı |
@@ -59,7 +59,7 @@ Durum: **v0.1** · Bu belge ajanca yazıldı (sahip yetkisi: `PROJECT_STATE.md` 
 | FR-INFO-001 | Info view altyapı + 3 view | M | P3 | M7 | Elektrik/Su/Arazi Değeri katmanı uygulanmış; palet/kontrast denetimi de tamam (2026-10-19); kalan view'lar D-015 genişlemesi |
 | FR-INFO-002 | Isı haritası + legend | M | P3 | M7 | Üç katmanda renk legend'i var; erişilebilir palet + kontrast denetimi testli (2026-10-19, `infoPalette.test.ts`) |
 | FR-INFO-003 | 12 info view | S | P3 | MVP genişlemesi | Kalan 9 view; DESIGN_LANGUAGE §6.12 |
-| FR-PROG-001 | 3 milestone + mini ağaç | M | P4 | M7 | Koşullar config + explain |
+| FR-PROG-001 | 3 milestone + mini ağaç | M | P4 | M7 | Koşullar config + explain; 3 milestone tamam, non-sticky türev (2026-10-19, `sim/milestones.ts`) |
 | FR-PROG-002 | 8 milestone ağaç | S | P5 | MVP genişlemesi | — |
 | FR-SAVE-001 | Otomatik kayıt | M | P2 | M7 | IndexedDB + dosya içe/dışa |
 | FR-SAVE-002 | Bozuk kayıt güvenliği | M | P2 | M7 | Şema doğrulama; etkilenmez (SECURITY §2) |
@@ -85,7 +85,7 @@ Durum: **v0.1** · Bu belge ajanca yazıldı (sahip yetkisi: `PROJECT_STATE.md` 
 | NFR-PERF-002 | Sim yenilenme bütçesi | M | Sim adım ≤8 ms @50 bin; ana iş parçacığı ≤1 ms/kare (D-005 Worker) |
 | NFR-OBS-001 | Geliştirici HUD | M | Sim ms, render ms, draw call, üçgen, bellek, hash (ARCHITECTURE §11) |
 | NFR-MAINT-001 | Kod sürdürülebilirliği | M | Katman sınırları dependency-cruiser; DOSYA bütçesi ~100–250 satır (AGENTS §4) |
-| NFR-A11Y-001 | Erişilebilirlik | M | Kontrast ≥4,5:1; klavye; `prefers-reduced-motion` |
+| NFR-A11Y-001 | Erişilebilirlik | M | Kontrast ≥4,5:1; klavye; `prefers-reduced-motion` — klavye gezinme + odak halkası + live region + reduced-motion E2E testli (2026-10-19, `accessibility.spec.ts`); FR-UI-005 kısayollar M9+ |
 | NFR-COMP-001 | Tarayıcı uyumu | M | Chrome/Edge/Firefox son 2; WebGL2 yoksa anlaşılır hata |
 | NFR-LIC-001 | Lisans/IP denetimi | M | ASSETS_LICENSES defteri + `ip:check` CI |
 | NFR-SEC-001 | Şifre ve girdi güvenliği | M | SECURITY §2/§3 kontrolleri kodla zorlanmalı |
