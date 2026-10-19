@@ -63,15 +63,20 @@ Gereksinim kimlikleri: `REQUIREMENTS.md`. Mimari onaylandığı için kilometre 
 - **Kapanış kanıtı (GERÇEK SONUÇ):** typecheck exit 0 · lint temiz (depcruise 45 modül, 0 ihlal) · test **127/127 GEÇTİ** (infrastructure 13 + rules BUILD_SERVICE şekil senaryoları dâhil) · build ok (169 ms; Rolldown chunk uyarısı izlemede) · e2e **8/8 GEÇTİ (3,9 sn)** — çip satırı, G kısayolu santral yerleşimi (çipte `santral 1`), yol hücresine ret; altın hash `0dc32e7aeb4d7bca` (iki bağımsız koşu birebir).
 
 ### M6 — Haneler, ekonomi, talep ve "neden"
-- Haneler, göç, iş eşleşmesi, mutluluk, bütçe/vergi/kredi, talep çubukları + `Explain` bileşeni. (FR-CIT-001/003, FR-ECO-001/002, FR-UI-002/003)
-- **Çıkış:** yalnız yol + zonla ilk 100 nüfus (FR-BLD-001); tüm HUD metrikleri faktör gösterir; ölüm saatleri dağılım testi (L6).
+- Haneler, göç, iş eşleşmesi, mutluluk, bütçe/vergi/kredi, talep açıklamaları + şehir durum paneli. (FR-CIT-001/003, FR-ECO-001/002, FR-UI-002/003)
+- **Durum 2026-10-19:** temel sim ve snapshot açıklama paketi uygulandı; son doğrulama M7 hydrate ekleriyle 151/151 unit, typecheck/lint/build/IP ve E2E 9/9 geçti. Oynanış dengelemesi ve 100 nüfus/15 dakika kabul ölçütü M8'de hâlâ açık; bu yüzden M6'nın mekanik kodlaması tamam, dikey dilim çıkışı değil.
+- **Çıkış:** yalnız yol + zonla ilk 100 nüfus M8 ölçümü; tüm şehir metrikleri gerekçe gösterir; ölüm saatleri dağılım testi (L6).
 
 ### M7 — Bilgi katmanları, ilerleme, kayıt
 - Info view altyapısı + Elektrik/Su/Arazi Değeri; 3 milestone + mini gelişim ağacı; takip edilebilir vatandaş günlüğü; kayıt/yükleme (IndexedDB + dosya) ve migrasyon. (FR-INFO-001/002, FR-PROG-001/002, FR-CIT-002, FR-SAVE-001/002/003, FR-UI-004/005)
 - **Çıkış:** kaydet-yükle sonrası durum hash'i birebir; bozuk kayıt güvenle reddedilir; TR + EN eksiksiz.
+- **Hazırlık eklendi (2026-10-19):** geçici kanonik JSON hydrate katmanında boyut/alan/invariant doğrulaması ve eski hane alanı migrasyonu vardır (`stateCodec.ts`). Bu, sürümlü save envelope'u veya kullanıcıya dönük kayıt akışı yerine geçmez.
+- **Kısmi oynanabilir dilim (2026-10-19):** IndexedDB tek-slot autosave (oyun günü başına), manuel kaydet, JSON dosyası içe/dışa aktar; boot-time worker hydrate; geçersiz otomatik kayıt güvenle temizlenir. Elektrik, su ve arazi değeri hücre katmanı/legend'i vardır; arazi puanı D-028'e göre render'da türetilir. E2E kayıt restore/ret ve üç info view akışını kapsar. Açık: kalan info view'lar, multi-slot, gerçek state schema migration, milestones, citizen log, i18n ve erişilebilirlik. Bu nedenle M7 kapanmış değildir.
+- **Doğrulama (GERÇEK SONUÇ, 2026-10-19):** typecheck, lint, unit/integration 171/171, seri E2E 15/15, build ve IP check geçti; kaydet-yükle sonrası devam hash eşitliği worker entegrasyon testinde kapsandı. Ayrıntı `PROJECT_STATE.md` §21. Üretim bundle 500 kB uyarısı açık.
+- **Görsel ilerleme (2026-10-19):** kutu bina katmanı D-029 ile özgün cephe/çatı geometrisi ve instanced stil batch'lerine yükseltildi. M8 gerçek cihaz ölçümü, dengeleme ve şehir büyüme kabulü açık.
 
 ### M8 — Dikey dilim doğrulaması
-- Dengeleme, performans ölçümü, erişilebilirlik denetimi, onboarding (§4.7).
+- Dengeleme, performans ölçümü, erişilebilirlik denetimi; onboarding (§4.7) ilk sürümü tamamlandı, görsel/akış doğrulaması sürüyor.
 - **Çıkış (`DESIGN_LANGUAGE.md` §10):** boş haritadan 1000 nüfus ≤15 dk **(tanımlı hız bağlamı: 1× hızda 10 oyun günü; D-015 etiketleri netleştirecek)** · 5 bin bina @60 FPS (hedef cihaz: D-014) · kaydet-yükle birebir · tüm HUD metrikleri "neden" gösterir.
 
 ## Sonraki fazlar (dikey dilim sonrası, sıra değişebilir)
@@ -83,13 +88,13 @@ Gereksinim kimlikleri: `REQUIREMENTS.md`. Mimari onaylandığı için kilometre 
 | Ekonomi | Kaynak zinciri, dış ticaret | FR-ECO-003 |
 | Duyusal | Ses, uyarlanabilir müzik, fotoğraf modu | FR-AUD, FR-CAM-003 |
 | Sosyal | Özgün sosyal akış ("Mahalle Panosu") | FR-CIT-004 |
-| Çevrimiçi | Bulut kayıt, paylaşım bağlantısı, video dışa aktarma (D-002 faz b) | FR-ONL |
+| Çevrimiçi servisler | Bulut kayıt, paylaşım bağlantısı ve şehir dışa aktarma (gereksinim FR-ONL-001/002; multiplayer'dan bağımsız) | FR-ONL-001/002 |
 | Zorlayıcı | Afetler (özellik bayrağı), toplu taşıma, sokak seviyesi kamera | FR-TIME-003, FR-CAM-002 |
-| Çok oyunculu | Yalnızca D-002 yeniden açıldıysa; Metropol Online prototipinden kazanım listesi | — |
+| İnternet çok oyunculu (M9, D-002) | **Backend + browser dilimi ve ücretsiz Render blueprint (D-025/026/027):** oda kur/katıl/devam et, authoritative komut/tick hash eşitleme; iki browser E2E geçti. Sırada blueprint deploy, ayrı ağ testi, auth/persistent room | FR-ONL-003/004/005 |
 
 ## Bağımlılıklar
 
-`M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8`. M2, M1'in snapshot'ına bağlıdır. M4 talep için M6'dan önce yapay talep kaynağı kullanır; gerçek talep M6'da bağlanır.
+Sıra ürün kabiliyeti için `M0 → … → M8` dikey dilim ve M9 çevrimiçi genişlemesidir. M9'un server spike'ı M6'nın ortak komut API'si hazır olduğu için M7/M8 ile paralel başlatıldı; kalıcı reconnect/save bütünleşmesi sürümlü M7 kayıt zarfına bağlıdır.
 
 ## Yayın öncesi (M8 sonrası, kapsam dışı değil)
 Hukuk danışmanlığı · ad ve ticari marka kontrolü (D-012) · lisans defteri denetimi · IP tarama · güvenlik gözden geçirmesi (`SECURITY.md`).

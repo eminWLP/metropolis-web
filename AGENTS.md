@@ -2,7 +2,7 @@
 
 Bu dosya, yapay zeka kodlama ajanlarının (Codex, Antigravity, Claude, OpenCode vb.) **Metropolis Web** projesindeki bağlayıcı çalışma kurallarıdır. Genel/global ajan yönergeleriyle çeliştiğinde bu dizinde bu dosya kazanır.
 
-**Proje:** tarayıcıda çalışan, Cities: Skylines II'den ilham alan (birebir kopya değil) şehir kurma oyunu (D-001). MVP sunucusuz tek oyunculudur (D-002 fazı a). Teknoloji ve katmanlar `ARCHITECTURE.md`'de; genel durum `PROJECT_STATE.md`'de; sim davranış sözleşmesi `SYSTEM_SPEC.md`'de.
+**Proje:** tarayıcıda çalışan, özgün kimlikli, çevrimiçi ortak şehir kurma oyunu. Şehir simülasyonu türünden genel tasarım dersleri alınabilir; Cities: Skylines II/Paradox/Colossal Order/Iceflake markaları, varlıkları, kodu veya protokolü taklit/kopya/tersine mühendislik kapsamı dışındadır (D-003). MVP tek oyunculu dilimden başlar, uzun vadeli ürün internet üzerinden çok oyunculudur (D-002). Teknoloji ve katmanlar `ARCHITECTURE.md`'de; genel durum `PROJECT_STATE.md`'de; sim davranış sözleşmesi `SYSTEM_SPEC.md`'de.
 
 ## 1. Kırmızı çizgiler (istisnasız)
 

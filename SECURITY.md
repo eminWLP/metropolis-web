@@ -2,7 +2,7 @@
 
 Durum: v0.1 · **Tasarım amaçlı kurallar.** Henüz kod yok; aşağıdakiler uygulanacak kurallardır, uygulanmış kontroller değildir. Bu belge güvenlik denetimi veya hukuki tavsiye değildir.
 
-**Kapsam (MVP):** tarayıcıda çalışan, sunucusuz, tek oyunculu istemci (D-002 faz a). Sunucu/hesap/ödeme/çok oyunculu eklenirse bu belge baştan gözden geçirilir (D-002 faz b/c).
+**Kapsam:** mevcut tek oyunculu tarayıcı dilimi ve planlanan internet çok oyunculu mimarisi (D-002). Sunucu/hesap/çok oyunculu uygulaması başlamadan bu bölümün tehdit modeli uygulama ayrıntılarıyla güncellenir.
 
 ## 1. Güven sınırları
 
@@ -26,6 +26,8 @@ Kayıt yükleme akışı (`SYSTEM_SPEC.md` §14): **boyut sınırı → şema do
 - **`__proto__`/`constructor` anahtarları** ve beklenmeyen alanlar reddedilir veya yok sayılır; nesne birleştirmede (`Object.assign`, spread) güvenilmez anahtar kullanılmaz.
 - **Hata davranışı:** bozuk kayıt → anlaşılır hata iletisi; oyun çökmez; mevcut oyun etkilenmez (`FR-SAVE-002`).
 - **Sürüm:** bilinmeyen/gelecek şema sürümü kullanıcıya açıkça söylenir; sessizce yüklenmez.
+- **Uygulanan kullanıcı akışı:** `src/app/citySave.ts` IndexedDB autosave kaydını ve kullanıcıdan seçilen JSON envelope'unu allowlist ile kontrol eder (`format`, `version`, `state`, ≤5 MiB); `src/sim/stateCodec.ts` canonical sim durumunu ayrı hydrate eder. Dosya önce geçici worker'da doğrulanır, doğrulanmadan önceki IndexedDB kaydının üstüne yazılmaz. Hatalı autosave başlangıçta temizlenir, yeni şehir başlatılır ve hata HUD'da gösterilir.
+- **Uygulanan geçici hydrate sınırı:** `src/sim/stateCodec.ts` UTF-8 gövdeyi 5 MiB ile sınırlar; kök alanları allowlist ile kontrol eder; harita boyutu/kodlarını, kimlikleri, demet şekillerini, hane-bina ilişkisini, pending komutları ve olayları hydrate öncesi doğrular. Tam sürümlü kayıt envelope'u M7'de gereklidir; mevcut kanonik biçimde bilinmeyen alanlar reddedilir.
 - **`eval`, `new Function`, dinamik kod yükleme yok.** Kayıt yalnız veridir.
 
 ## 3. Girdi ve çıktı kodlaması (XSS)
@@ -91,6 +93,8 @@ Kayıt yükleme akışı (`SYSTEM_SPEC.md` §14): **boyut sınırı → şema do
 | Bulut kayıt (FR-ONL-001) | Kimlik doğrulama, yetkilendirme, kayıt başına boyut/oran sınırı, sunucu tarafı doğrulama, sızıntıya karşı şifreleme |
 | Paylaşılabilir şehir bağlantısı (FR-ONL-002) | Kimliği tahmin edilemez bağlantılar, içerik doğrulaması, kötüye kullanım raporlama, harici kullanıcı adı/şehir adı moderasyonu |
 | Çok oyunculu (D-002 faz c) | Sunucu yetkili sim, hile/komut doğrulaması, oran sınırlama — **mimari yeniden değerlendirilir** |
+| Oda/bağlantı (FR-ONL-003/004) | **Yerel browser prototipi (D-025):** server-authority sim; sunucu sıra numarası; 128 requestId idempotency penceresi; 60 sn bearer-token reconnect ve canonical snapshot/hash; presence event; 96-bit davet kodu; Origin allowlist; 8 KiB inbound (`MAX_NETWORK_PACKET_BYTES` — D-033 sonrası tam harita zon paketi ölçülerek belirlendi; `networkLimits.test` kapsar); 40 mesaj/10 sn/bağlantı. İki browser page'de hash eşleşmesi test edildi. Üretim auth, TLS deployment, IP rate-limit, kalıcı oda deposu ve farklı ağ kabulü açık |
+| Ücretsiz web dağıtımı | `render.yaml` yalnız `plan: free` tek service tanımlar; dış domain/TLS platform alt alan adından gelir, kullanıcı ödeme bilgisi eklemeden kota aşımında servisin askıya alınmasını kabul etmelidir. Uygulama `GAME_SAME_ORIGIN=true` ile WebSocket Origin'ini Host'a eşler. Free hosting production SLA, kalıcı oda veya yüksek kapasite garantisi değildir |
 | Mod desteği | Kapsam dışı; eklenirse sandbox ve izin modeli gerekir |
 
 ## 11. Açık sorular

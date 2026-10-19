@@ -12,7 +12,7 @@ Durum: **v0.1** · Bu belge ajanca yazıldı (sahip yetkisi: `PROJECT_STATE.md` 
 
 ## 2. Kamera ve ölçek
 
-- Varsayılan: eğik kuşbakışı orbit kamera; zoom üç seviye (şehir, mahalle, yakın — mesafe eşikleri config'te); harita sınırında yumuşak durdurma.
+- Varsayılan: eğik kuşbakışı orbit kamera; 16×16 başlangıç haritasında 36 birim kadraj mesafesi; zoom üç seviye (şehir, mahalle, yakın — mesafe eşikleri config'te); harita sınırında yumuşak durdurma.
 - Sokak seviyesi kamera sonraki faz (FR-CAM-002); fotoğraf modu FR-CAM-003.
 
 ## 3. Görüntü kalitesi stratejisi (kancalar)
@@ -25,6 +25,7 @@ Durum: **v0.1** · Bu belge ajanca yazıldı (sahip yetkisi: `PROJECT_STATE.md` 
 - Orta: katlar birleştirilmiş daha basit mesh.
 - Uzak: instanced kutu silüet + çatı rengi (impostor); mesafe eşikleri config.
 - Cephe çeşitliliği vertex color ile; tek 1024 px paylaşılan atlas; gece pencere emissive (paylaşılan doku + saat eğrisi).
+- **Mevcut M4–M8 prototipi:** D-029 kapsamındaki prosedürel, tek geometri vertex renkli cepheler ve tür/seviye/durum instanced batch'i. Atlas, LOD zinciri ve emissive pencereler gelecek görsel derinlik işidir; bu prototip onları henüz uygulamaz.
 
 ### 3.3 Işık
 - Tek yönlü Güneş + hemisphere dolgu; gölge tek 2048 harita, kameraya bağlı odak; 2 kaskad M2'de ölçülür (hedef ≤1,5 ms; aşılırsa tek kaskad + mesafe kısıtı).
@@ -94,7 +95,9 @@ Kural: semantik renk yalnız token'dan gelir; sahne rengi UI'da yeniden kodlanma
 
 ### 4.7 Onboarding (C16)
 
-İlk oturumda 5 görev: (1) ilk yol, (2) zon dolgusu, (3) elektrik bağlantısı, (4) sağlık hizmeti yerleşimi, (5) göç izlemi. Her birinin "neden" kutusu vardır; atlama her zaman açık.
+İlk oturumda 5 görev: (1) ilk yol, (2) zon dolgusu, (3) elektrik santrali, (4) sağlık hizmeti yerleşimi, (5) şehir durumu/göç izlemi. Her görevin "neden" açıklaması vardır; atlama her zaman açıktır. İlk dört görev snapshot'taki gerçek yol/zon/hizmet verisiyle ilerler. Rehber tercihi tarayıcıda saklanır; sim durumuna etki etmez.
+
+**Uygulama durumu (2026-10-19):** İlk oturum rehberi uygulanmıştır (`src/ui/onboardingPanel.ts`); ilk yol, zon, santral, sağlık hizmeti ve şehir durumu paneli sıralı olarak izlenir.
 
 ## 5. Araç durum makinesi
 
@@ -116,6 +119,8 @@ Faktör listesi burada **tutulmaz**; sim davranışının ana kaynağı `SYSTEM_
 Elektrik · Su · Arazi Değeri · Kirlilik · Trafik Yoğunluğu · Hizmet Kapsaması · Mutluluk · Nüfus Yoğunluğu · Zon Talebi · Çöp Birikimi · Borç Durumu · Gelişim İzleme — ilk üçü dikey dilimde (M7) gelir. Liste kendi kararımızdır (CS2 listesinin kopyası değildir).
 
 **Zon hücre derinliği:** çözüldü — hücre 80 m, tek derinlik, alt-parsel yok (SYSTEM_SPEC §3).
+
+**Uygulama durumu (2026-10-19):** Elektrik, su ve arazi değeri bilgi görünümleri hücre katmanı + renk legend'iyle kısmen uygulandı. Arazi değeri D-028'deki özgün görsel puandır. Kalan bilgi görünümleri, renk körlüğü paleti ve tam erişilebilirlik denetimi açıktır.
 
 ## 7. Erişilebilirlik
 

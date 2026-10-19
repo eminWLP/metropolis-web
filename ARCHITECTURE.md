@@ -7,6 +7,8 @@ Kaynaklar: `REQUIREMENTS.md`, `SYSTEM_SPEC.md`, `DESIGN_LANGUAGE.md` §9 · Kara
 
 ## 1. İtici kısıtlar
 
+**Ürün hedefi:** özgün şehir kurma simülasyonu, sonunda internet üzerinden ortak şehir. Offline'da Web Worker sim otoritesidir; online'da Node sunucu tek dünya durumu üretir ve browser worker doğrulanmış server state'i ile authoritative komut/tick paketlerini render için aynalar. M9 browser dili aynı makinedeki iki tarayıcıda hash eşitliğini doğrular; farklı ağ WSS deployment henüz yoktur. CS2 trafiği/kodu analiz edilmez.
+
 | Kısıt | Kaynak | Mimariye etkisi |
 |---|---|---|
 | Sim deterministik (aynı seed + komutlar → aynı hash) | NFR-DET-001 | Sim saf modül; DOM/three.js/`Date.now()`/`Math.random()` yok; sabit adım; kararlı yineleme sırası |
@@ -14,7 +16,7 @@ Kaynaklar: `REQUIREMENTS.md`, `SYSTEM_SPEC.md`, `DESIGN_LANGUAGE.md` §9 · Kara
 | 60 FPS; render ≤9 ms, UI ≤2 ms | NFR-PERF-001 | Instancing, chunk'lı mesh, LOD, DOM UI'ın sim'den ayrı güncellenmesi |
 | Kaydet-yükle sonrası birebir durum | FR-SAVE-003 | Durum şemalı, sürümlü ve tamamen serileştirilebilir; türetilmiş önbellekler kayda girmez |
 | Katman sınırları lint ile zorlanır | NFR-MAINT-001 | Bağımlılık kuralları araçla denetlenir |
-| MVP'de sunucu yok (D-002 faz a) | `REQUIREMENTS.md` §3 | Her şey istemcide; IndexedDB |
+| İlk dikey dilim sunucusuzdur; uzun vadeli hedef internet ortak şehridir (D-002) | Ürün hedefi | İlk geliştirme akışı yerel Worker; çevrimiçi faz sunucu otoriteli sim katmanı ve istemci taşıma adaptörü ekler |
 
 ## 2. Teknoloji (D-007 ile onaylandı)
 
@@ -67,6 +69,7 @@ Kaynaklar: `REQUIREMENTS.md`, `SYSTEM_SPEC.md`, `DESIGN_LANGUAGE.md` §9 · Kara
 | `ui` | `core`, `sim-api`, kardeş `render`/`ui` | `sim` içini import, doğrudan three.js import (görsel yalnız `render` üzerinden) |
 | `persistence` | `core`, `sim-api` | UI/render bağımlılığı |
 | `app` | `ui`, `render`, `worker`, `sim-api`, `core` ve **salt** `sim/terrain.ts` (türetilmiş arazi üreticisi, D-013 ruhunda saf) | Diğer `sim` içleri, iş mantığı barındırma |
+| `server` (M9 prototip) | `core`, `sim`, `sim-api`, kayıtlı `ws` transport'u | UI/render, tarayıcı DOM, istemci tarafından seçilen kimlik/tick/sıra |
 
 Ref: bu tablo `.dependency-cruiser.cjs` kurallarıyla birebir denetlenir (M2'de üç kurala genişler: render için three izni, kaba `render`/`ui` kardeşlik izni, `app` için arazi istisnası).
 
@@ -88,6 +91,18 @@ Ref: bu tablo `.dependency-cruiser.cjs` kurallarıyla birebir denetlenir (M2'de 
   - B) `SharedArrayBuffer` — daha hızlı, ama `Cross-Origin-Opener-Policy` + `Cross-Origin-Embedder-Policy` başlıkları ve barındırma kısıtı getirir. Geçiş ölçütü: sentetik 50 bin nüfus snapshot maliyeti A yoluyla >%20 kare bütçeyi aşarsa SimClient arkasında yeniden değerlendirilir.
 - **Info view alanları** yalnız aktif view için gönderilir (`SYSTEM_SPEC.md` §12).
 - **Geride kalma:** sim geride kalırsa hız düşer; tick atlanmaz (`SYSTEM_SPEC.md` §1).
+
+### M9 ilk server-authority prototipi (D-025)
+
+- `src/server` Node.js sürecidir; tek bir process içindeki odaların sahibi sunucudur. Her odada mevcut saf sim state'i bulunur ve komut yalnız server doğrulayıp sıraya aldıktan sonra üyelere yayınlanır.
+- İstemcinin yolladığı `tick`, `id` veya oyuncu kimliği kullanılmaz. Sunucu `net-N` id + monotonic room sequence üretir; aynı bağlantıdaki tekrar requestId aynı sonucu döndürür.
+- `room.create/join/resume/leave`, `command.submit`, `command.accepted`, `room.clock` ve `room.joined` protokolü browser ile paylaşılan `src/sim-api/networkProtocol.ts` v1'de tanımlıdır. Resume token ile 60 sn içinde dönen oyuncuya güncel canonical state + hash verilir.
+- Yerel başlatma `npm run server` (127.0.0.1:8787); `/health`; `/multiplayer`. Uzak arabirim `GAME_ALLOW_REMOTE=true` olmadan açılmaz ve prod için TLS reverse proxy gerektirir.
+- `MultiplayerClient` başlangıç/reconnect canonical kaydını Worker `SYNC` ile yükler; server `command.accepted` ve `room.clock` olaylarını sıralı uygular ve her state hash'ini doğrular. Online oturum kopunca yerel sim ilerlemesi durur; oyuncu devam et veya yerel moda dön seçer.
+- Oda üyeliği `room.peer` olaylarıyla diğer browser client'lara presence durumunu taşır; 60 sn reconnect penceresi dolunca artık kullanılmayan koltuklar ayrılmış olarak yayınlanır.
+- `render.yaml` ücretsiz tek Node web service'inde Vite `dist` statik dosyalarını ve WebSocket'i aynı origin altında sunar; `PORT` Render'dan alınır, `/health` health-check'tir. Yalnız `GAME_SAME_ORIGIN=true` etkin deployment'ta `Origin` ile HTTP `Host` aynı olmalıdır.
+- Ücretsiz host 15 dk inbound HTTP/WebSocket etkinliği olmayınca uyuyabilir; tarayıcı 60 sn'de bir `session.ping` yollar, ilk soğuk bağlantı için 90 sn bekler. Aynı-origin uygulama ve ping, farklı internet ağlarında henüz saha testinden geçmedi.
+- Oda state'i process belleğindedir; free instance yeniden başlar veya deployment olursa şehir kaybolur. Kimlik/hesap, kalıcı depolama ve yatay ölçek sonraki işlerdir.
 
 ## 5. Sim iç yapısı
 
@@ -112,7 +127,7 @@ Ref: bu tablo `.dependency-cruiser.cjs` kurallarıyla birebir denetlenir (M2'de 
 - **Araç/yaya:** instanced; akıştan örneklenen kozmetik ajanlar; LOD'a bağlı (§3.5).
 - **Seçim (picking):** zemin için yükseklik haritasına ışın; nesneler için mekânsal ızgara + ID tamponu veya CPU ışını.
 - **Gece/gündüz:** saate bağlı yönlü ışık eğrisi; pencere emissive.
-- **Isı haritası katmanı:** info view alanı doku olarak zemine bindirilir; legend UI'dadır.
+- **Bilgi görünümü katmanı (M7 kısmi):** elektrik/su bağlılık verisini sim snapshot'ından alan hücre mesh'leri zeminin üstüne çizilir; UI paneli kaynak yokluğunu açıklar ve renk legend'ini taşır. Katman salt render verisidir; sim/hash değişmez.
 - Render, dünya durumunu **değiştirmez**; yalnız snapshot okur.
 
 ## 8. UI mimarisi

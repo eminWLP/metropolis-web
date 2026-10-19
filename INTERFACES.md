@@ -1,6 +1,6 @@
 # INTERFACES.md — Şema ve Sınır Yüzeyleri
 
-Durum: **v0.5 (M5)** · Bu dosya; komut, snapshot, ağ ve kayıt şemalarının **adres defteridir** (Metropol Online kılavuzundaki rolün karşılığı). Her şema değişikliğinde güncellenir; bir sınır tek yerde tanımlanır.
+Durum: **v0.6 (M7 hazırlık)** · Bu dosya; komut, snapshot, ağ ve kayıt şemalarının **adres defteridir**. Her şema değişikliğinde güncellenir; bir sınır tek yerde tanımlanır.
 
 ## 1. Çekirdek API yüzeyi (M0-M1)
 
@@ -73,14 +73,52 @@ Snapshot = {
 - Kanonik serileştirme anahtar sırası (hash girdisi): `seed, tick, speed, applied, rng, tiles, roads, zones, serviceCells, serviceBuildings, nextServiceId, garbageBuffer, power, water, buildings, nextBuildingId, pending, events`.
 - Takvim alanları (`day`/`period`/`hour`) ve sayaçlar (`zonesVersion`, `roadsVersion`, `buildingsVersion`, `serviceVersion`) türetilmiştir ve hash'e **girmez**. rng durumu **M2'den beri**, yol haritası **M3'ten beri**, zon haritası + bina listesi **M4'ten beri**, hizmet haritası + tesis demetleri + çöp tamponu + türetilmiş `power`/`water` şebeke haritaları **M5'ten beri** serileştirme parçasıdır (`roads`/`zones`/`serviceCells`/`power`/`water` kanonik formda base64 metin; `serviceBuildings`/`buildings` sabit sıralı demet dizisi) — kayıt/yükleme birebir determinizmi için şart; eski kayıtlarda `rng`/`tiles`/`roads`/`zones`/`serviceCells`/`serviceBuildings`/`garbageBuffer`/`power`/`water`/`buildings` yoksa deserialize sırasıyla sıfır-durum / varsayılan harita / boş yol / boş zon / boş hizmet / 0 tampon / türetilmiş şebekenin yeniden hesabı / boş bina dizisi kullanır. `power`/`water` kanonik formdadır ama türetilmiştir: hash'ten önce `refreshInfrastructure` tazeleyerek eski/bozuk kayıt değerini düzeltir (SYSTEM_SPEC §8 "yerel ağlar hash'e girer").
 - **M5 altın hash:** golden.test.ts senaryosunun (seed 42, boş harita, `SET_SPEED 2`, 900 sim tick = 1 oyun günü) kilitli karması `0dc32e7aeb4d7bca`; kilit zinciri: M1 `33ac916964e5046d` → M2 `9ac0b540665fff31` → M3 `935b792161b4b222` → M4 `207867983b7eb2f7` → M5 `0dc32e7aeb4d7bca`. Şema büyümesi bu karmayı değiştirir ve testteki gerekçe yorumuyla yeniden kilitleme yapılır (tests/unit/golden.test.ts). [Düzeltme: M4 girişindeki "25 gün / setSpeed(3) × 75 adım" senaryo tanımı gerçek testle uyuşmuyordu; senaryo buradaki tek ve doğru tanımdır.]
-- Info view alanları yalnız aktif view'a girer (SYSTEM_SPEC §12); M1'de yok.
+- Snapshot `power`/`water` hücre alanları bağlı haritayı taşır; elektrik/su görünümü seçilince render bunları sınıflandırır. Kaynak yokken sim bu altyapıya kısıt uygulamaz, UI bunu arıza diye boyamaz. Arazi değeri render katmanında D-028 formülüyle türetilir; snapshot/state/hash alanı değildir. Alan seçici aktarım optimizasyonu açıktır.
 
 ## 4. Kayıt şeması (M7'de)
 
 - `{ schemaVersion, seed, tick, rngState, config, world }` (SYSTEM_SPEC §14); migrasyon defteri M7'de bu dosyada açılır.
 - M1'de geçici sürüm: `canonicalSerialize` çıktısı (rng hariç); M7'de gerçek kayıt şeması devreye girer.
 
+### M7 hazırlık — mevcut kanonik JSON hydrate sınırı
+
+- `deserializeState(json)` kayıt/snapshot girdisini sim durumuna dönüştürmeden önce 5 MiB UTF-8 üst sınırı, JSON nesne şekli, kök alan beyaz listesi, harita hücre kodu/uzunluğu, kimlik/demet tutarlılığı, hane-bina doluluğu, bekleyen komut şeması ve olay boyutu doğrulaması yapar.
+- Desteklenen güncel alanlar `src/sim/stateCodec.ts` içindeki `SAVE_KEYS` listesinde tutulur. Bilinmeyen alan (gelecek `schemaVersion` dahil) sessizce yoksayılmaz; desteklenmeyen biçim olarak reddedilir.
+- Hane dizisinin bulunmadığı eski kanonik biçim, bina doluluklarından deterministik sentetik ömürlü hane satırlarına migrate edilir; eski kayıtta rng yoksa seed'den akış yeniden kurulur; eklenmemiş eski haritalar sıfır haritaya migrate edilir. Diğer kayıp temel alanlar varsayılanla doldurulmaz; required alanlar reddedilir. Bu geçici uyumluluk, tam `{ schemaVersion, ... }` envelope tasarımını M7 işi olmaktan çıkarmaz.
+- Hydrate edilen durum başarısızsa yeni bir `SimState` döndürülmez; çağıran mevcut dünya durumunu değiştirmeden hatayı ele almalıdır. 5 MiB üst sınır M7 ölçümüyle gözden geçirilir.
+
 ## 5. Değişiklik disiplini
 
 - Her şema değişikliği: bu dosyada satır + CHANGELOG girişi + (etkilendiyse) SYSTEM_SPEC/ARCHITECTURE hizası + test.
 - Şema ögeleri sürümsüzleştirilemez; `schemaVersion` artışı yalnız migrasyon ile.
+
+## 6. Çok oyunculu protokol v1 (M9 ilk dilim, D-025)
+
+WebSocket yolu `/multiplayer`; 8 KiB üstü (`MAX_NETWORK_PACKET_BYTES`) client mesajı kapatılır — sınır 32×32'de en büyük geçerli komut (tam harita `CLEAR_ZONE`) ölçülerek doğrulanır (`networkLimits.test`). Her JSON paketinde `type` + 1..64 karakter `requestId` vardır. Browser kendi komut id/tick/peer id'sini seçemez.
+
+| Yön | Paket | Alanlar / anlam |
+|---|---|---|
+| Client → server | `room.create` | `requestId`; oda kurar ve çağıranı ekler |
+| Client → server | `room.join` | `requestId`, `roomCode`; ikinci üyeyi ekler |
+| Client → server | `room.resume` | `requestId`, `roomCode`, `resumeToken`; 60 sn içinde aynı koltuğu ve güncel state'i geri alır |
+| Client → server | `room.leave` | `requestId`; koltuğu bırakır |
+| Client → server | `session.ping` | `requestId`; açık ama boşta kalan ücretsiz hosting oturumunu canlı tutar |
+| Client → server | `command.submit` | `requestId`, `command:{type,payload}`; server tick/id/sequence ekler, core rules ile doğrular |
+| Server → room | `room.joined` | protokol sürümü, oda/peer/resume token, `tick`, son sequence, `hash`, canonical `state` |
+| Server → room | `command.accepted` | monoton `sequence`, server-id'li/tick'li normalized command, post-enqueue `hash` |
+| Server → submitter | `command.result` | `accepted`, kabul edilmiş sequence/hash veya ret code/detail; tekrarlanan requestId aynı sonucu alır |
+| Server → room | `room.clock` | authoritative `tick`, son sequence ve hash; canonical tam durum yalnız join/resume'da gönderilir |
+| Server → room | `room.peer` | başka oyuncunun `joined`, `disconnected` veya `left` presence durumu |
+| Server → client | `session.pong` | keepalive `requestId` eşlemesi; oda state'ini değiştirmez |
+
+Browser `src/app/multiplayerClient.ts` gelen frame'leri tek Promise kuyruğunda işler. `room.joined.state`, Worker'ın strict `deserializeState` doğrulamasından geçip `SYNC` ile yüklenir; `command.accepted` worker aynasına uygulanır; `room.clock.tick` kadar `STEP_N` ilerletilir. Her aşamada snapshot hash sunucu hash'iyle eşleşmezse istemci online mutasyonu sürdürmez ve yeniden bağlanma hatası gösterir. Sunucu oturumu kopunca sim local moda kendi kendine dönmez; panelden resume veya açık yerel moda dönüş gerekir.
+
+Oda kodu 96-bit kriptografik rastgele bearer davetidir; resume secret 256-bit'tir ve server yalnız SHA-256 özetini tutar. Bu protokol authentication/account, kalıcı oda, TLS terminasyonu veya yatay ölçek sözleşmesi değildir. Server-only test dikişi `advanceRoom` ağ API'si değildir.
+
+## 7. Yerel şehir kaydı (M7 kısmi)
+
+- IndexedDB: database `metropolis-city-save`, object store `saves`, tek key `autosave`; değer `{ format: "metropolis-city-save", version: 1, state: string }`.
+- `state` alanı `canonicalSerialize` çıktısıdır; sim state şeması hydrate allowlist ve invariant kontrollerinden geçer. Envelope sürümü yalnız dış dosya biçimini sürümler; bu, tam sim şeması migrasyon tablosu değildir.
+- Autosave yeni oyun gününde ve elle kaydetmede yazılır. Açılışta hydrate başarısız olursa kayıt silinir, yeni şehir açılır, hata gösterilir.
+- Dosya içe aktarımı önce biçim/boyut denetimi, sonra geçici Worker hydrate doğrulaması yapar. Yalnız başarılı doğrulamadan sonra otomatik yuva IndexedDB transaction'ıyla değiştirilir; reddedilen dosya mevcut kayda dokunmaz.
+- Sim state gövdesi UTF-8 olarak 5 MiB, dış zarf 5 MiB + 256 bayt üst sınırına sahiptir. Multiplayer odası istemci yerel kaydına otomatik yazılmaz.

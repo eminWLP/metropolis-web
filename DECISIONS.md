@@ -9,8 +9,8 @@ Karar değişirse eskisi silinmez; `Yerine geçti: D-xxx` notu eklenir.
 
 | ID | Durum | Başlık |
 |---|---|---|
-| D-001 | Kabul | Web'de çalışan, CS2'den ilham alan oyun |
-| D-002 | Kabul | "Online" kapsamı: fazlı — a (MVP, sunucusuz) → b (bulut kayıt) → c (çok oyunculu, ayrı değerlendirme) |
+| D-001 | Kabul | Web'de çalışan özgün şehir kurma oyunu |
+| D-002 | Kabul | Yerel dikey dilim → internet çok oyunculu ortak şehir hedefi |
 | D-003 | Kabul | Özgün kimlik, IP kırmızı çizgileri |
 | D-004 | Kabul | TypeScript strict |
 | D-005 | Kabul | Simülasyon ayrı Web Worker'da, deterministik sabit adım |
@@ -29,23 +29,46 @@ Karar değişirse eskisi silinmez; `Yerine geçti: D-xxx` notu eklenir.
 | D-018 | Kabul | Render çatısı: three.js 0.186.x |
 | D-019 | Kabul | Zon komut ailesi ve yol-cep politikası simde (M4) |
 | D-020 | Kabul | Bina yaşam döngüsü günlük ve yapay talep (M4, M6'da bağlanır) |
-| D-021 | Kabul | Harita alanı MAP_TILES=16 kilitli (M4) |
+| D-021 | Yerine geçti: D-033 | Harita alanı MAP_TILES=16 kilitli (M4) |
 | D-022 | Kabul | Sağ tık semantiği zon aracında hücre silme (M4) |
 | D-023 | Kabul | BUILD_SERVICE tek hücreli yerleşim + şebeke kısıt modeli (M5) |
 | D-024 | Kabul | Hizmet rozet UX'i ve kapsama overlay'i M5-M6 tarihçesi (M5) |
+| D-025 | Kabul | M9 ilk çevrimiçi transport ve oda otoritesi prototipi |
+| D-033 | Kabul | Harita alanı MAP_TILES=32 (D-021'i günceller) |
 
 ---
 
-## D-001 — Web'de çalışan, CS2'den ilham alan oyun · Kabul
-- **Karar:** Proje tarayıcıda çalışan bir şehir kurma oyunudur; Cities: Skylines II'nin tasarım dilinden ilham alır, birebir kopyası değildir.
-- **Gerekçe:** Proje sahibinin talebi + IP riski (D-003).
-- **Sonuç:** Tasarım dili analiz edilir ve özgün biçimde yeniden yorumlanır (`DESIGN_LANGUAGE.md`).
+## D-001 — Web'de çalışan özgün şehir kurma oyunu · Kabul
+- **Karar:** Proje tarayıcıda çalışan, şehir kurma türünün genel tasarım derslerini özgün sistemlerle yorumlayan oyundur. Belirli ticari oyunu taklit etme veya onun tersine mühendisliği hedef değildir.
+- **Gerekçe:** Kullanıcı 2026-10-19'da çevrimiçi CS2-benzeri vizyonu belirtti; repo D-003/AGENTS §1.2 kaynak kodu, protokol ve varlık tersine mühendisliğini yasaklıyor. Bu nedenle hedef tür düzeyinde özgün uygulanır.
+- **Sonuç:** Marka/arayüz/varlık/protokol kopyası yok; ürün, kod, görsel dil ve sim parametreleri özgün geliştirilir.
 
-## D-002 — "Online" kapsamı · Kabul (fazlı) · **Güncelleme 2026-10-18: faz c kesin hedefe dönüştü**
-- **Karar:** Üç fazlı kapsam: **a)** MVP ve dikey dilim: tarayıcıda tek oyunculu, sunucusuz, yerel kayıt (IndexedDB + dosya). **b)** İlk genişleme dalgası: bulut kayıt + paylaşılabilir şehir bağlantısı. **c)** Çok oyunculu: **SAHİBİN ONAYIYLA KESİN HEDEF** (2026-10-18): farklı ağlardan internet üstü arkadaş oyunu, **tamamen ücretsiz bant hedefiyle** (Cloudflare Quick Tunnel / ücretsiz statik host / PeerJS ücretsiz sinyal yolu; ücretli servis varsayılan yol değildir). Sıra: dikey dilim oyun içeriği (yol/zon/hizmet) M3-M5'te büyütülür, çok oyunculu fazı ondan sonra başlar (M6 bandı); LAN'a bağlı kalma yoktur.
-- **Gerekçe:** Sahibin hedefi "web'de çalışan online" bir CS2 benzeridir; güvenlik yüzeyinin ve ilk teslim süresinin küçük kalması için sunucusuz başlangıç gerektiği güvenlik analizine uyuyor. Sahibin 2026-10-18 beyanı faz c'yi değerlendirme konusundan kesin karara taşır. Komut modeli (D-006) ve M2 çekirdeği bu yolu destekler; Metropol Online prototipinin kazanım listesi (oda yönetimi, origin doğrulama, oturum tokenları, Quick Tunnel betiği) bu fazda yine yapılacak.
-- **Sonuç:** FR-ONL gereksinimi faz b/c etiketiyle tutulur; SECURITY.md çok oyunculu faz başlığı c öncesi güncellenir (origin listesi, hız sınırı, oturum doğrulama).
-- **Yetki kaydı:** Sahip yetkisiyle kabul, 2026-10-18; güncelleme sahibin açık deklarasyonuyla, 2026-10-18.
+## D-002 — İnternet ortak şehir · Kabul · 2026-10-19 güncellemesi
+- **Karar:** Ürün vizyonu farklı ağlardaki oyuncuların aynı tarayıcı şehir dünyasını paylaşmasıdır. Sıra: M0-M8 oynanabilir tek oyunculu şehir dilimi; ardından M9 sunucu otoritesi, oda/davet ve iki istemcili ağ prototipi; sonra reconnect, ölçek ve yayın sertleştirmesi. LAN'a bağlı kalınmaz.
+- **Gerekçe:** Kullanıcının hedefi doğrudan web üzerinden online şehir oyunudur. Sunucu otoritesi deterministik sim ve mevcut komut modelini hile/çatışma kontrolüyle birleştirir. Ücretsiz prototip/hosting hedefi vardır; ücretsiz üretim kapasitesi varsayılmaz ve ölçülür.
+- **Sonuç:** FR-ONL-003..005 M9 gereksinimleridir. Sunucu/transport ürünü bu kayıtta sabitlenmez; M9 spike'ında resmi güncel doküman, lisans, maliyet, oda modeli ve reconnect testiyle seçim yapılır. Eski Metropol Online ya da üçüncü taraf projelerden kod/credential/protokol kopyalanmaz.
+- **Yetki kaydı:** Kullanıcının açık ürün hedefi, 2026-10-19.
+
+## D-025 — Sunucu otoriteli WebSocket ilk prototip · Kabul · 2026-10-19
+- **Karar:** M9 uygulaması Node.js sunucusunda `ws@8.22.0`, tarayıcı tarafında yerleşik WebSocket API'si ve sürümlü JSON zarfı (protocolVersion=1) kullanır. Sunucu mevcut saf `validateCommand` + `applyCommands` + `stepSim` hattını kullanır. Her kabul edilen komuta sunucu monoton sıra numarası ve `net-N` kimliği verir; istemci `tick`, `id` veya oyuncu kimliğini seçemez.
+- **Gerekçe:** İnternet ortak şehir, çift istemci komut otoritesi ve reconnect M9'un merkezidir. WebSocket çift yönlü sürekli iletişim sağlar; Node tarafı MIT lisanslı, tarayıcı istemcisine paket eklemeden çalışır. `ws` 8.22.0 GitHub yayını 2026-09-26'dır (14 günlük bekleme geçildi); paket sürüm/lisans npm kayıtlarında doğrulandı. Güvenlik sınırları küçük prototip parametreleriyle sınırlandı.
+- **Güvenlik/işletim:** loopback varsayılan (`127.0.0.1`); uzak bind için `GAME_ALLOW_REMOTE=true`; Origin tam eşleşme allowlist'i; inbound mesaj sınırı ~~4 KiB~~ **8 KiB** (`MAX_NETWORK_PACKET_BYTES`; 2026-10-19 D-033 ölçümü: 32×32 tam harita zon komutu 4 KiB'i aşıyor, `networkLimits.test` kapsar); sıkıştırma kapalı; oda başına 2 oyuncu, en çok 64 oda/128 bağlantı; 40 mesaj/10 sn/bağlantı; 96-bit oda kodu, 256-bit resume token (yalnız SHA-256 özeti saklanır), 60 sn reconnect. Production için TLS reverse proxy, kalıcı depolama, kimlik/hesap, IP bazlı rate-limit, izleme ve abuse politikası gerekir.
+- **Sınırlar:** Bu geliştirme prototipi tek süreçte bellekte çalışır; oda verisi sunucu kapanınca kaybolur; gerçek farklı ağ/production dağıtımını veya kullanıcıya dönük lobby UI'ını henüz kanıtlamaz.
+- **Kanıt:** `src/server/*`, `tests/integration/multiplayer.test.ts`; iki bağımsız WebSocket istemcisi aynı oda ve kabul sırasını görür, reconnect snapshot alır, yabancı Origin/opt-in'siz remote bind reddedilir, oda kapasitesi sınanır, aynı requestId tekrarında işlem tek kez uygulanır.
+
+## D-026 — Browser authoritative oda aynası · Kabul · 2026-10-19
+- **Karar:** Online browser, worker simini sunucu otoritesine alternatif olarak işletmez; `room.joined` canonical state'i doğrulanmış `SYNC` ile yükler, `command.accepted` ve `room.clock` olaylarını sırayla uygular, her snapshot hash'ini doğrular. Oda bağlantısı kesilince sim ilerlemesi donar; kullanıcı resume veya yerel moda geçişi açıkça seçer.
+- **Gerekçe:** Server authoritative tek şehir kaynağı tutarken mevcut render/UI ve Worker sim kodunu tekrar kullanmak, ayrı bir online renderer ve ikinci sim uygulaması oluşturmadan ilk dikey dilimi gerçek browser akışına bağlar.
+- **Sınırlar:** Playwright kanıtı aynı makine/origin'dedir. Bu karar gerçek internet erişimi, farklı ağ gecikmesi, TLS, production kimlik doğrulaması veya persistent room'u kanıtlamaz.
+- **Kanıt:** `src/app/multiplayerClient.ts`, `src/worker/simWorker.ts`, `tests/e2e/multiplayer.spec.ts`; iki browser page oda kurup katılır ve aynı server tick/hash onayını görür.
+
+## D-027 — Ücretsiz tek-origin prototip hosting · Kabul · 2026-10-19
+- **Karar:** İlk kamuya açık deneme için Render Free tek Node web service hedeflenir; aynı process derlenmiş UI'ı ve WebSocket'i sunar, `onrender.com` alt alan adıyla TLS kullanılır. `render.yaml` ücretsiz plan, health endpoint, `GAME_SAME_ORIGIN` ve ephemeral `dist` kullanımını bildirir.
+- **Gerekçe:** Render'ın resmi güncel dokümanı Free Web Services ve statik siteleri desteklediğini, gelen WebSocket'leri kabul ettiğini ve ücretsiz public subdomain verdiğini söylüyor. Cloudflare Durable Objects planı en az $5/ay olduğundan bu hedefe uygun değil.
+- **Ücretsiz plan sınırı:** 750 instance saati/workspace/ay (diğer free servislerle ortak), inactivity sonrası sleep, sınırlı build/bandwidth kotası. Ücretli servis, veritabanı ve custom domain eklenmez. Kullanıcı ödeme yöntemi eklemezse kota aşımında servis kapanabilir; odaya ait sim state'i yalnız bellekte olduğundan restart veya deploy şehir kaybettirir.
+- **Uygulama:** `src/server/staticFiles.ts`, `GAME_SAME_ORIGIN`, `PORT` desteği, 60 sn `session.ping` heartbeat ve Render uyku dönüşü için 90 sn bağlantı bekleme süresi.
+- **Sınırlar:** Blueprint hazırdır, dış Render hesabı/deployment yapılmadı; ayrı ağ kabul testi ve free quota davranışı production ortamında doğrulanmalıdır.
+- **Kaynak:** [Render ücretsiz hizmetler](https://render.com/docs/free), [Render WebSocket](https://render.com/docs/websocket), [Render FAQ/billing](https://render.com/docs/faq), [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/).
 
 ## D-003 — Özgün kimlik ve IP kırmızı çizgileri · Kabul
 - **Karar:** CS2'ye ait ad, logo, ikon, görsel, ses, müzik, metin, model ve kod kullanılmaz; tüm içerik özgün veya lisanslıdır. Bu kural `AGENTS.md` §2'de değiştirilemezdir.
@@ -141,7 +164,7 @@ Karar değişirse eskisi silinmez; `Yerine geçti: D-xxx` notu eklenir.
 - **Gerekçe:** D-008 hane birincil birim; doluluk hane sayısı `occupancy` alanında taşınır (demet `[id,cell,kind,level,state,occupancy,readyDay,stressDays]`); canlı şehir görüntüsü M4 demosuna gerekli, gerçek ekonomi M6 öncesi kilit değil. Terkin kapalı başlaması afaki kayıpları önler; mekanizma testle kanıtlandı (override).
 - **Kanıt:** growth.test.ts: inşaat-gün sınır, terk-override, seviye yükseltme, doluluk, determinizm (altın `207867983b7eb2f7` ikinci koşuda birebir).
 
-## D-021 — HARİTA alanı MAP_TILES=16 M4'te kilitli · Kabul (M4)
+## D-021 — HARİTA alanı MAP_TILES=16 M4'te kilitli · Kabul (M4) · Yerine geçti: D-033 (2026-10-19)
 - **Karar:** `MAP_TILES = 16` (256 hücre) render + sim + app tüm katmanda değişmez olarak kilitli; büyüme M8'de ayrı karar konusu.
 - **Gerekçe:** D-014 hedef cihaz (4 çekirdek U-serisi, iGPU) performans bütçesi: zon katmanı + bina mesh dağıtımı kanıt ölçek 16×16'da alındı; 32×32 örnekleme başlangıç FPS kanıtı olmadan genişletilmez.
 - **Kanıt:** M4 build gzip 150,15 kB; browser kanıtı tick 10k @ hız ×3, konsol 0 hata.
@@ -156,6 +179,45 @@ Karar değişirse eskisi silinmez; `Yerine geçti: D-xxx` notu eklenir.
 - **Gerekçe:** SYSTEM_SPEC §7/§8 dilimi ("erişim yoksa etki yok"; "arz < talep → ağırlık-sıralı kesinti"). Tek hücre seçimi: MVP diliminde 1×1 tesis; çok hücreli tesis/tesis boyutu M6 üretim zinciri kararına bırakıldı — tek hücre şemayı küçük ve ret metinlerini öngörülebilir tuttu. "Türetici yokken kısıt yok" yapay talep dönemi için gereklidir: santral olmadan büyüyen şehirde hayalet kesinti üretmez; serbestlik M6 gerçek ekonomisinde gözden geçirilir.
 - **Kanıt:** infrastructure.test.ts 13/13 (öncü ret, occupied, izokron derinlik, kesinti sırası, çöp pasoğu, büyüme kapısı, yıkım sonrası yeniden kurulum), rules.test'te BUILD_SERVICE şekil senaryoları (tek hücre/kind aralık/harita sınırı), golden `0dc32e7aeb4d7bca` iki bağımsız koşu birebir, e2e service.spec 3 senaryo — `npm run e2e` 8/8 GEÇTİ.
 - **Yetki kaydı:** Sahip yetki verdi (2026-10-18, DECISIONS başındaki not); açık itiraz kararı geri alır.
+
+## D-028 — Arazi değeri bilgi görünümü · Kabul (M7, 2026-10-19)
+- **Karar:** Arazi değeri yalnız render'da hesaplanan özgün bir 25–100 görsel puandır: taban 25; komşu yol +20; üretici var ve hücre bağlıysa elektrik +15/su +15; Manhattan yarıçapı 2 içinde bulunan farklı kamu hizmeti türü başına +5 (polis, sağlık, itfaiye, eğitim, park); üst sınır 100. Üretici yoksa ilgili altyapı bonusu sıfırdır, ceza yoktur. Tesis türleri puanlanan kamu hizmeti kategorilerine girmez.
+- **Gerekçe:** Görünüm mevcut snapshot verisini anlaşılır bir harita katmanına dönüştürürken simin dengesine ve kanonik state'ine yeni bir etki eklememelidir. Puan ölçeği ve katkılar proje içi tasarım kararıdır; CS2 mekaniği veya sayısal iddiası değildir.
+- **Kanıt:** `infoViewData.test.ts` taban/yol ve altyapı/hizmet birleşimini sınar; `service.spec.ts` panel legend'ini browser'da doğrular. Puan `sim`, kayıt veya hash girdisine eklenmez.
+- **Yetki kaydı:** Proje sahibinin geliştirme yetkisi kapsamında ajan kararı; 2026-10-19.
+
+## D-029 — Özgün prosedürel bina cepheleri ve instancing · Kabul (M8 hazırlık, 2026-10-19)
+- **Karar:** Bina aileleri proje içinde prosedürel düşük poligon kütle, çatı, pencere/cephe vurgusu ve inşaat iskelesiyle üretilir; terk edilmiş binalar ayrı yüzey rengi taşır. Her tür/seviye/durum için geometri önbelleklenir; aynı görsel stili paylaşan binalar tek `InstancedMesh` draw batch'inde çizilir. Yeni paket, harici model, doku veya CS2 kaynağı kullanılmaz.
+- **Gerekçe:** Tek tip kutular mahalle silüetini okunmaz kılıyordu. Prosedürel varyantlar özgün görsel dili korur; ortak geometri ve instancing mevcut 16×16 harita bütçesinde geometri üretim yükünü ve draw call sayısını azaltır.
+- **Kanıt:** `buildingGeometry.test.ts` zon aileleri, bounds, yüzey normal yönü ve inşaat/terk renklerini denetler; `buildings.test.ts` bir binanın tek instanced mesh'e girdiğini, geometri önbelleğinin yeniden kullanımını ve eski instance buffer'larının dispose edilmesini doğrular. 256 örnek bina ölçümünde 12 stil batch'i, 13.67 ms ilk kurulum ve 0.41 ms ortalama sıcak yenileme gözlendi; GPU FPS hedef cihazında ayrıca ölçülmedi.
+- **Yetki kaydı:** Proje sahibinin geliştirme yetkisi kapsamında ajan kararı; 2026-10-19.
+
+## D-030 — Başlangıç kamera kadrajı · Kabul (M8 hazırlık, 2026-10-19)
+- **Karar:** Orbit kameranın varsayılan mesafesi 60'tan 36 dünya birimine indirilir.
+- **Gerekçe:** 16×16 geliştirme haritası 1920×1080 ekranın çok küçük kısmını kaplıyor ve oyuncuya boş/uzak bir sahne izlenimi veriyordu. Sim alanını büyütmeden ilk bakışta arazi ve inşa alanı daha okunur olur; zoom ile kullanıcı uzaklaşabilir.
+- **Kanıt:** `orbit.test.ts` varsayılan mesafeyi sabitler; tarayıcı E2E yol çizimi akışını korumalıdır. Hedef cihaz performans ve dar ekran kadrajı ayrıca gözlenmelidir.
+- **Yetki kaydı:** Proje sahibinin geliştirme yetkisi kapsamında ajan kararı; 2026-10-19.
+
+## D-031 — Gece arazisi okunurluğu · Kabul (M8 hazırlık, 2026-10-19)
+- **Karar:** Gece hemisphere dolgu ışığı 0.95, ambient dolgu ışığı 0.78 olur; gün ışığı arttıkça mevcut geçiş sürer.
+- **Gerekçe:** Gerçek 1900×900 tarayıcı görüntüsünde gece arazisinin rengi neredeyse siyahtı ve grid dışında topoğrafya seçilemiyordu. Yüksek dolgu ışığı sim saatini değiştirmeden zeminin okunurluğunu artırır.
+- **Kanıt:** `lighting.test.ts` gece parametrelerini korur; gerçek tarayıcı ekran görüntüsü değişiklik sonrası gözle kontrol edilir. FPS etkisi D-014 cihazında ayrıca ölçülmelidir.
+- **Yetki kaydı:** Proje sahibinin geliştirme yetkisi kapsamında ajan kararı; 2026-10-19.
+
+## D-032 — Arazi renk rampası · Kabul (M8 hazırlık, 2026-10-19)
+- **Karar:** Arazi vertex renk rampası `#617a46` alçak zemin ile `#c4ad72` yüksek zemin arasında karışır. Malzeme vertex renklerini doğrudan gösterir; eğim gölgesi ve gün ışığı çarpanı topografyayı korur.
+- **Gerekçe:** Gerçek gece tarayıcı görüntüsünde PBR ışık/gölge hesabı küçük arazinin renklerini neredeyse siyaha indirdi. Palet renklerini bozmadan temel vertex rengini göstermek ve gün/gece parlaklığını açıkça yönetmek sahne okunurluğunu artırır.
+- **Kanıt:** `mapMesh.test.ts` renk rampasının önceki koyu değerden açık olduğunu ve yüzeyin WebGL aydınlatma hesabına bağlı olmadığını denetler; gece tarayıcı görüntüsü tekrar gözlenir.
+- **Yetki kaydı:** Proje sahibinin geliştirme yetkisi kapsamında ajan kararı; 2026-10-19.
+
+### D-032 uygulama ayrıntısı
+- MeshBasicMaterial yüzey rengi vertex renklerinden gelir; arazi normaline göre `0.72..1.0` eğim çarpanı topografik hacmi korur. Parlaklık `0.55..1.0` gün ışığıyla değişir. Böylece gölge haritası koyu zemini ezmezken gün/gece görünür kalır; yol/bina katmanları değişmez.
+
+## D-033 — Harita alanı 32×32 hücre · Kabul (M8, 2026-10-19)
+- **Karar:** `MAP_TILES = 32` (1024 hücre) kalıcı harita boyutudur; D-021'in 16 kilidi bu kararla güncellenir. Geçiş test/fikstür/altın-hash güncellenerek yapılır.
+- **Gerekçe:** `SYSTEM_SPEC.md` §5'in hedef ızgarası zaten "4×4 tile × 8×8 hücre = 32×32 hücre" (kenar ~2,56 km); 16×16 alan şehir ölçeği için yetersizdi (`PROJECT_STATE.md` §24, D-030 gerekçesi). Sahibin onayı 2026-10-19: "32 kalsın".
+- **Kanıt:** Kanonik şemaya `tiles` ve `roads` (base64) girdiği için altın-seed hash'i **kasıtlı** değişti (TESTING §2 gerekçe şartı bu kararla karşılanır). Satır-boyutuna bağlı test fikstürleri `state.tiles` üzerinden boyuttan bağımsız hale getirildi. D-014 hedef cihazda 1024 hücre render/sim performans ölçümü M8'de açıktır; ölçülmeden "bütçe karşılandı" denmez.
+- **Yetki kaydı:** Sahibin açık onayı (2026-10-19, "1: 32 kalsın").
 
 ## D-024 — Hizmet/altyapı rozet UX'i ve kapsama overlay'i · Kabul (M5; overlay M7'ye ertelendi)
 - **Karar:** M5 problem görselleştirme üçlüsü: (a) yol-cepsiz hizmet tesisine kırmızı rozet (`0xe4544a`) — tesis işlevsizdir; (b) santral varken elektriksiz etkin binaya sarı rozet (`0xffd54a`), pompa varken susuz binaya mavi rozet (`0x59b7ff`), ikisi birlikte olduğunda üst üste; (c) HUD `altyapı` çip satırı: `altyapı: santral N · pompa N · karanlık N · susuz N · çöp N` (sayısal metin, emoji yok — DESIGN_LANGUAGE). Elektrik/su ısı haritası overlay'leri bilgi katmanı işidir (SYSTEM_SPEC §12, FR-INFO "yalnız aktif view") → **M7 info view diliminde bağlanır**; M5 yalnız işaretçi rozetlerini üretir (`src/render/services.ts`; serviceVersion/buildingsVersion kapılı rebuild, geometri dispose disiplini korunur).

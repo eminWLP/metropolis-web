@@ -1,6 +1,6 @@
 # ASSETS_LICENSES.md — Varlık ve Bağımlılık Lisans Defteri
 
-Durum: **v0.2 (M3.1)** · Kural (NFR-LIC-001): depodaki her bağımlılık/varlık burada kayıtsız olamaz. Lisans verileri kurulu paketlerin `node_modules\\...\\package.json` "license" alanından okunarak yazıcı (2026-10-18 koşumu); sürüm kilitleri `package-lock.json`'dadır.
+Durum: **v0.4 (M9 ücretsiz dağıtım hazırlığı)** · Kural (NFR-LIC-001): depodaki her bağımlılık/varlık burada kayıtsız olamaz. Lisans verileri kurulu paketlerin `node_modules\\...\\package.json` "license" alanından okunarak yazıcı (2026-10-18 koşumu); sürüm kilitleri `package-lock.json`'dadır.
 
 ## 1. Geliştirme bağımlılıkları (devDependencies)
 
@@ -13,7 +13,9 @@ Durum: **v0.2 (M3.1)** · Kural (NFR-LIC-001): depodaki her bağımlılık/varl�
 | typescript-eslint | MIT | TS lint desteği | — |
 | dependency-cruiser | MIT | Katman sınırı denetimi (ARCHITECTURE §3) | — |
 | vitest | MIT | Birim/entegrasyon test çatısı | — |
-| @playwright/test | Apache-2.0 | E2E çatısı (iskelet) | Tarayıcı ikilileri ayrı indirilir; kullanılmadan kayıt güncellenir |
+| @playwright/test | Apache-2.0 | E2E çatısı | Tarayıcı ikilileri ayrı indirilir |
+| @types/node | MIT | Node.js sunucu API tipleri | 24.0.0; yalnız derleme zamanı |
+| @types/ws | MIT | WebSocket sunucu tipleri | 8.18.1; yalnız derleme zamanı |
 
 ## 2. Çalışma zamanı bağımlılıkları
 
@@ -23,6 +25,8 @@ Durum: **v0.2 (M3.1)** · Kural (NFR-LIC-001): depodaki her bağımlılık/varl�
 | preact | MIT | UI bileşen ve render çatısı (D-007) | npm 11.0.1; lisans GERÇEK SONUÇ: kurulu node_modules/preact/package.json → MIT (2026-10-18, ekleme sonrası) |
 | @preact/signals | MIT | Sinyal tabanlı UI durumu (D-007) | npm 2.11.3; kurulu package.json → MIT (2026-10-18) |
 | @preact/signals-core | MIT | Sinyal çekirdeği signals'in bağımlılığı | npm 1.14.4; kurulu package.json → MIT (2026-10-18) |
+| ws | MIT | Node.js WebSocket server (M9, D-025) | 8.22.0; npm license `MIT`; resmi GitHub repo MIT lisansı; tarayıcıya bundle edilmez |
+| tsx | MIT | Node.js'te TypeScript sunucusunu çalıştırır (M9 ücretsiz web service) | 4.20.6; sunucu çalışma zamanında kullanılır |
 
 ## 3. Varlıklar (görsel/ses/font)
 

@@ -2,6 +2,184 @@
 
 Biçim: Keep a Changelog tarzı; tarihler yereldir. Sürüm etiketleri ROADMAP kilometre taşlarına bağdır.
 
+## [M8 harita 32×32 — D-033 ve test tabanı] — 2026-10-19
+
+### Karar
+- **D-033:** `MAP_TILES = 32` (1024 hücre) kalıcı; sahibin onayıyla D-021'in 16 kilidi güncellendi. Gerekçe: `SYSTEM_SPEC.md` §5 hedef ızgarası zaten 32×32 hücre.
+
+### Değişti
+- 14 testin satır-boyutuna bağlı hücre referansları boyuttan bağımsız hale getirildi (`cellAt` yardımcıları; geçersiz-hücre sınırları `tiles * tiles` ile dinamik).
+- Altın-seed `d46a3cf640575f65` → `f9c13ee90dc3de77` (yalnız `MAP_TILES=16`'ya çevrilince eski kilidin birebir geçtiği sınamayla kök neden kanıtlandı; gerekçe D-033 + golden yorumu).
+- Paket sınırı belgeleri 4 KiB → **8 KiB**: kod zaten 8192 kullanıyordu; tam harita `CLEAR_ZONE` paketinin 4096 baytı aştığı ölçüldü (SECURITY/INTERFACES/DECISIONS D-025).
+
+### Eklendi
+- `tests/unit/networkLimits.test.ts`: en büyük geçerli zon/yol komutu `MAX_NETWORK_PACKET_BYTES` içinde kalır, `parseClientPacket` ve `validateCommand` ile kabul edilir.
+
+### Ölçüm ve doğrulama (GERÇEK SONUÇ)
+- typecheck exit 0; lint 101 modül/226 bağımlılık, 0 ihlal; test **181/181** (27 dosya, `--maxWorkers=1`); build 616.61 kB JS / gzip 162.12 kB (500 kB chunk uyarısı sürüyor); IP_CHECK_OK; E2E **16/16** (7,5 sn).
+
+## [M8 hazırlık prosedürel bina görselleri] — 2026-10-19
+
+### Eklendi
+- Bina aileleri için özgün cephe, pencere, çatı, ticaret saçağı ve sanayi baca ayrıntıları; inşaat iskelesi ve terk edilmiş yüzey tonu.
+- Tür/seviye/durum bazında geometri cache'i ve instanced style batch'leri; sürüm aynıyken katman güncellenmez.
+- Geometri bounds, yüzey normal, stil varyantı, instancing ve cache tekrar kullanımını kapsayan beş test.
+
+### Ölçüm ve doğrulama (GERÇEK SONUÇ)
+- 256 sentetik bina, 12 stil batch'i: ilk CPU üretim 13.67 ms; sıcak yenileme 0.41 ms ortalama (10 koşu). GPU FPS hedef cihazında ölçülmedi.
+- typecheck exit 0; test 176/176 (24 dosya); E2E 15/15 seri; lint 100 modül/223 bağımlılık, 0 ihlal; build 613.11 kB JS/gzip 160.88 kB; IP_CHECK_OK. 500 kB chunk uyarısı sürüyor.
+
+## [M8 hazırlık başlangıç kadrajı] — 2026-10-19
+
+### Değişti
+- İlk açılış kamera mesafesi 60'tan 36'ya düşürüldü; küçük geliştirme haritası ekranda daha fazla yer kaplar. Kullanıcı tekerlekle yeniden uzaklaşabilir.
+- Varsayılan orbit mesafesi için regresyon testi ve D-030 karar kaydı eklendi.
+- typecheck exit 0; lint 101 modül/225 bağımlılık, 0 ihlal; birim/entegrasyon 177/177 (`--maxWorkers=1`); E2E 16/16 seri; build 616.25 kB JS/gzip 161.98 kB; IP_CHECK_OK; `git diff --check` yalnız LF→CRLF uyarıları verdi. 500 kB chunk uyarısı sürüyor.
+
+## [M8 hazırlık gece arazi okunurluğu] — 2026-10-19
+
+### Değişti
+- Gece hemisphere/ambient dolgu ışığı artırıldı; sim saati ve gölge yönü değişmez. D-031 kararı ve gece parametresi testi eklendi.
+- Kamera kadrajı ve gece aydınlatmasının birleşik görsel kontrolü henüz alınmadı.
+
+## [M8 hazırlık arazi renk rampası] — 2026-10-19
+
+### Değişti
+- PBR zeminin gece vertex renklerini kararttığı doğrulandı. Zemin özgün yeşil/toprak vertex rampası, eğim gölgelemesi ve gün ışığına bağlı `0.55..1.0` parlaklıkla çizilir; D-032 ve render testi eklendi.
+- Gerçek 1900×900 Chromium ekran görüntüsünde gece zemininin topoğrafyası ve yeşil/toprak renkleri okunur kaldı. HUD gece saatinde 60 FPS / 16.67 ms gösterdi; bu tek yerel görüntü D-014 cihaz garantisi değildir.
+- typecheck exit 0; lint 101 modül/225 bağımlılık, 0 ihlal; birim/entegrasyon 179/179 (`--maxWorkers=1`); E2E 16/16 seri; build 616.55 kB JS/gzip 162.11 kB; IP_CHECK_OK. `git diff --check` yalnız LF→CRLF uyarıları verdi; 500 kB chunk uyarısı sürüyor.
+
+## [M8 hazırlık başlangıç rehberi] — 2026-10-19
+
+### Eklendi
+- İlk yol, zon, elektrik santrali, sağlık hizmeti ve şehir durumunu inceleme adımları olan; sim snapshot'larıyla ilerleyen isteğe bağlı rehber.
+- Her adım için kontrol yönlendirmesi ve gerekçesi; rehberi atlama ve yerel tarayıcıda tercih saklama.
+- Açılışta rehber ve atlama/yenileme davranışı için E2E senaryosu.
+
+### Doğrulama
+- typecheck exit 0; lint 101 modül/225 bağımlılık, 0 ihlal; birim/entegrasyon 176/176 (`--maxWorkers=1`); E2E 16/16 seri; build 616.25 kB JS/gzip 161.98 kB; IP_CHECK_OK. `git diff --check` yalnız CRLF uyarıları verdi. Varsayılan paralel Vitest bu makinede bellek taşması verdi; tek işçi koşusu temiz geçti.
+
+## [M7 elektrik/su görünümü] — 2026-10-19
+
+### Eklendi
+- Harita üstünde elektrik ve su bağlılık katmanı; bağlı ve bağlantısız hücreler ayrı renkli legend ile gösterilir.
+- Kaynak santral/pompa yoksa katman yanlış kesinti göstermeden sim kısıtının devre dışı olduğunu açıklar.
+- Kaynak/yol/zon/hizmet snapshot sürümleri değişmedikçe türetilmiş geometriler tekrar kurulmaz.
+- Elektrik/su sınıflandırma birim testleri; kaynak yok ve santral kurulu senaryoları browser E2E kapsamına alındı.
+
+### Sınırlar
+- Bu sürümün yazıldığı sırada arazi değeri ve kalan görünüm katmanları açıktı; D-028 ve sonraki [M7 arazi değeri] güncellemesi ilk üç görünümü tamamladı. Renk körü palet denetimi hâlâ açık; M7 tamamlanmadı.
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+Typecheck exit 0; test 168/168 (22 dosya); E2E 14/14; lint 99 modül/219 bağımlılıkta 0 ihlal; build 605.55 kB JS/gzip 158.17 kB; IP_CHECK_OK. 500 kB paket uyarısı sürüyor.
+
+## [M7 arazi değeri ve sahne okunurluğu] — 2026-10-19
+
+### Eklendi
+- Arazi değeri görünümü: D-028'e göre render'da türetilen puan, beş renk bandı ve legend. Sim state'i/hash'i etkilenmez.
+- Gece ve kapalı havada arazi görünürlüğünü korumak için ambient/hemisphere taban ışığı artırıldı; arazi renk aralığı aydınlatılıp ısıtıldı.
+- Kaydedilmiş worker durumundan devam hash'inin kesintisiz koşuyla eşitliği entegrasyon testine eklendi.
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+Typecheck exit 0; test 171/171 (22 dosya); E2E 15/15 (`--workers=1`; paralel browser worker OOM sonrası seri tekrar geçti); lint 99 modül/220 bağımlılıkta 0 ihlal; build 607.12 kB JS/gzip 158.86 kB; IP_CHECK_OK. 500 kB paket uyarısı sürüyor.
+
+## [M7 yerel kayıt dilimi] — 2026-10-19
+
+### Eklendi
+- IndexedDB tek yuvasına oyun günü başına otomatik kayıt ve elle kaydetme.
+- Kanonik şehir JSON'u dosyaya aktarma; boyut, envelope formatı ve sürümü kontrol ederek içe alma.
+- Worker hydrate hataları istemci isteğini reddeder; bozuk otomatik kayıt temizlenip yeni şehir açılır.
+- E2E: yeniden yükleme sonrası kayıtlı tick geri gelir; bozuk kayıt simi düşürmeden reddedilir.
+
+### Sınırlar
+- Çoklu kayıt yuvası, sim şeması sürüm matrisi/migrasyon günlüğü, hash kabul ölçütü ve multiplayer oda persistence tamamlanmadı.
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+165/165 birim/entegrasyon testi, 13/13 E2E, typecheck, lint (96 modül/213 bağımlılık, 0 ihlal), production build ve IP_CHECK_OK geçti. Build 601.89 kB JS / gzip 157.18 kB; 500 kB uyarısı sürüyor.
+
+## [Ücretsiz online hosting hazırlığı] — 2026-10-19
+
+### Eklendi
+- Tek-origin production Node server'ı: `PORT` kullanımı ve güvenli allowlist'li `dist` statik dosya sunumu.
+- Aynı-origin WebSocket kontrolü; yerel ortamın explicit origin allowlist'i korunur.
+- 60 sn `session.ping` keepalive ve ücretsiz host cold start için 90 sn browser handshake süresi.
+- `render.yaml` free-plan blueprint; build sonrası dev bağımlılıkları prune edilir. `tsx` runtime bağımlılığı olarak kaydedildi.
+- Static web + health + same-origin WebSocket, heartbeat ve güvenli gizli dosya reddi entegrasyon kapsamına alındı.
+
+### Sınırlar
+- Render blueprint henüz Git remote'a bağlanıp deploy edilmedi; gerçek farklı ağ denemesi ve free quota davranışı açık.
+- Render Free kota/uyku uygular; oda durumu bellek içi kalır ve process restart/deploy'da kaybolur. Ödeme yöntemi eklenmezse kotalar dolunca service durabilir.
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+Typecheck exit 0; lint 93 modül/208 bağımlılıkta 0 ihlal; test 159/159; build başarılı (596.78 kB JS, gzip 155.55 kB; 500 kB chunk uyarısı); IP_CHECK_OK; E2E 10/10; multiplayer entegrasyonu 8/8.
+
+## [Hızlı başlatıcı] — 2026-10-19
+
+### Eklendi
+- `start-metropolis.ps1`: web UI ve oyun sunucusunu ayrı konsollarda başlatır, sağlık uç noktalarını bekler, hazır olunca tarayıcıyı açar; ilk kurulumda kilitli npm bağımlılıklarını ücretsiz olarak yükler.
+- Masaüstüne **Metropolis Web** Windows kısayolu eklendi.
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+Başlatıcı `-NoBrowser -NoPause` ile çalıştırıldı; `http://localhost:5173` ve `/health` (protocolVersion 1) hazır yanıtı alındı. `.lnk` dosyasının yolu ve boyutu PowerShell ile doğrulandı.
+
+### Sınır
+- Bu kısayol yerel geliştirme/oynama ortamını başlatır. İnternette herkese açık hosting sağlamaz; ücretsiz dış hosting ve domain yolu sonraki aşamada doğrulanmalıdır.
+
+## [M9 browser dilimi] — 2026-10-19
+
+### Eklendi
+- Oyun arayüzüne WebSocket oda kurma/katılma/devam etme ve yerel moda dön paneli.
+- Browser worker authoritative oda state'ini doğrulanmış canonical kayıttan yükler; online komut ve sunucu tick'lerini sırayla aynalar, her adımda hash eşitliğini kontrol eder.
+- Oda üyeliği `room.peer` olayıyla katılım/bağlantı kaybı/ayrılma durumlarını diğer oyunculara iletir; lobby paneli presence durumunu gösterir.
+- İki Playwright browser page ile aynı odaya giriş ve ortak server tick/hash E2E senaryosu.
+- 2×/3× sim hızında 10 tick eşiğini geçen clock yayınında kaçırılan güncelleme düzeltmesi.
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+`npm run typecheck` → exit 0 · `npm run lint` → 91 modül/204 bağımlılık, 0 ihlal · `npm run test` → 158/158 (7 multiplayer integration) · `npm run build` → başarılı (596.26 kB JS/gzip 155.43 kB; 500 kB uyarısı) · `npm run ip:check` → IP_CHECK_OK · `npm run e2e` → 10/10; multiplayer senaryosu 2 browser page'de aynı oda/tick/hash doğruladı.
+
+### Açık
+- Browser testi aynı makinede ve aynı origin'de. WSS/TLS deployment, farklı ağ kabul testi, production auth, kalıcı oda ve kullanıcı kayıtları açık.
+
+## [M9 prototip] — 2026-10-19
+
+### Eklendi
+- `src/server` Node WebSocket host'u; 2 oyunculu oda oluştur/katıl/ayrıl ve 60 saniye resume token ile reconnect.
+- Sunucu otoriteli komut doğrulama/sıralama, idempotent request kimliği, oda tick/hash akışı ve reconnect canonical snapshot.
+- Origin allowlist, 4 KiB inbound, 40 mesaj/10 sn rate cap, loopback bind ve remote bind opt-in.
+- `npm run server`; `ws` + TS server araçlarının license kaydı ve dependency-cruiser katmanı.
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+`npm run typecheck` → exit 0 · `npm run lint` → 88 modül, 200 bağımlılık, 0 ihlal · `npm run test` → 157/157 (20 dosya; 6 multiplayer integration) · `npm run build` → başarılı (587.33 kB JS / gzip 152.57 kB; 500 kB uyarısı) · `npm run ip:check` → IP_CHECK_OK · `npm run e2e` → 9/9 · CLI smoke → `/health` 200 + protocolVersion 1. `npm install` audit → 0 açıklık.
+
+### Açık
+- Bu, aynı makinede iki ayrı WebSocket istemciyle doğrulanan server prototipidir; farklı internet ağlarında dağıtım ve gerçek browser lobby/UI entegrasyonu henüz yoktur.
+- Oda state'i process belleğinde kalır, sunucu kapanınca silinir; hesap/kimlik, üretim TLS/hosting, kötüye kullanım gözlemi ve kalıcı kayıt sonraki iş.
+
+## [M7 hazırlık] — 2026-10-19
+
+### Eklendi
+- Kayıt hydrate sınırında 5 MiB UTF-8 limiti, kök alan allowlist'i, harita/demet/kimlik/hane ilişkisi/pending komut/event doğrulaması.
+- Hane şeması olmayan eski kanonik durumlar için deterministik göç ve codec regresyon testleri.
+- `INTERFACES.md` ve `SECURITY.md` geçici hydrate sözleşmesiyle güncellendi.
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+`npm run test` → 151/151 · `npm run typecheck` → exit 0 · `npm run lint` → 56 modül, 126 bağımlılık, 0 katman ihlali · `npm run build` → başarılı (587.33 kB JS / gzip 152.57 kB; 500 kB chunk uyarısı) · `npm run ip:check` → IP_CHECK_OK · `npm run e2e` → 9/9. Paralel lint+E2E ilk koşusunda Playwright geçici klasör yarış hatası oluştu; lint ve tam doğrulama tekrarı geçti.
+
+## [M6.0] — 2026-10-19
+
+### Eklendi
+- Hane demeti, yaşam süresi ve deterministik ölüm/göç akışı; city profile nüfus/iş/konut toplulaştırması.
+- Sentetik talep yerine açıklanabilir RCI talebi; mutluluk puanı ve faktörleri; dönem vergisi, bakım, faiz ve borç sınırı.
+- Canonical sim durumuna hane, bakiye, mutluluk ve bütçe alanları eklendi; snapshot durum paneli nüfus, iş, kasa, talep ve gerekçeleri gösteriyor.
+- Çevrimiçi ortak şehir ürün hedefi D-002/FR-ONL-003..005 olarak M9'a kaydedildi; CS2 içeriği/protokol tersine mühendisliği ürün kapsamı dışında tutuldu (D-001/D-003).
+
+### Doğrulama kanıtı (GERÇEK SONUÇ)
+`npm run test` → 142/142 · `npm run typecheck` → exit 0 · `npm run lint` → 56 modül, 0 katman ihlali · `npm run build` → başarılı, JS chunk 587.33 kB / gzip 152.57 kB (500 kB chunk uyarısı) · `npm run ip:check` → IP_CHECK_OK · `npm run e2e` → 9/9.
+
+### Açık ölçütler
+- 100 nüfusa erişim ve ekonomi dengelemesi M8'de ölçülmeli; M6 yalnız sistemlerin kodlandığını ve test edildiğini kapatır.
+- D-014 hedef cihaz performansı ayrıca ölçülmeli. İnternet çok oyunculu ürün kabulü tamamlanmadı; ilk M9 server prototipi sonraki değişiklikte eklendi.
+
 ## [M5.0] — 2026-10-18
 
 ### Eklendi
