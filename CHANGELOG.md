@@ -2,6 +2,19 @@
 
 Biçim: Keep a Changelog tarzı; tarihler yereldir. Sürüm etiketleri ROADMAP kilometre taşlarına bağdır.
 
+## [M7 kayıt yuvaları ve zarf sürüm matrisi] — 2026-10-19
+
+### Eklendi
+- `src/persistence/` katmanı (ARCHITECTURE §3/§12'de planlanan; dep-cruiser kuralları hazır): IndexedDB çoklu yuva (`autosave` + `slot-1..3`), `isSaveSlotId` uygulama sınırı allowlist'i, `listCitySaves` ile boş/bozuk/zaman ayrımı.
+- Zarf sürüm 2: `savedAt` (epoch ms); okuma `ENVELOPE_MIGRATIONS` matrisi (v1→v2 `savedAt: null`, v2 kimlik), yazma (IndexedDB + dosya) daima v2; v3/0/kesirli/sayı olmayan sürüm ve `savedAt`'siz v2 reddedilir. Sim state `{ schemaVersion }` tablosu bu adımda değildir (INTERFACES §7'deki açık duruyor).
+- Kayıt panelinde yuva seçimi (boş/bozuk/saat etiketli) ve "Yuvadan yükle": geçici worker hydrate → otomatik yuvaya yazım → sayfa yenileme; başarızlıkta kayda dokunulmaz (içe aktarma ile aynı yol).
+
+### Değişti
+- `src/app/citySave.ts` → `src/persistence/citySave.ts` (katman taşınması); `saveController` DOM'dan gelen yuva değerini `isSaveSlotId` ile doğrular (SECURITY §9). Altın-seed hash'i değişmedi (sim'e dokunulmadı).
+
+### Ölçüm ve doğrulama (GERÇEK SONUÇ)
+- typecheck exit 0; lint 101 modül/226 bağımlılık, 0 ihlal; test **190/190** (27 dosya, `--maxWorkers=1`); E2E **17/17** (yeni "yuvaları ayrı sakla + yuvadan yükle" turu); build 619.49 kB JS / gzip 162.97 kB; IP_CHECK_OK.
+
 ## [M8 harita 32×32 — D-033 ve test tabanı] — 2026-10-19
 
 ### Karar

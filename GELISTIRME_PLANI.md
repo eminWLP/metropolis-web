@@ -76,7 +76,11 @@ commit gruplaması sahibin onayına bağlı.
 
 Sıra (değer/engel ölçütüyle):
 1. **Kayıt yuvaları + sürüm migrasyonu** (FR-SAVE-002/003): çoklu yuva, envelope
-   sürümü için çok sürümlü migrasyon matrisi, hash kabul testi. (Şu an tek otomatik
+   sürümü için çok sürümlü migrasyon matrisi, hash kabul testi.
+   **DURUM (2026-10-19): TAMAM** — `src/persistence/` katmanı, zarf v2 + `ENVELOPE_MIGRATIONS`
+   (v1→v2), panelde yuva seçimi + "Yuvadan yükle", drift/allowlist/migrasyon testleri.
+   GERÇEK SONUÇ: typecheck 0 · lint 0 (101 modül) · test **190/190** · E2E **17/17** ·
+   build 0 · IP_CHECK_OK. Altın hash değişmedi. (Şu an tek otomatik
    yuva; `stateCodec.ts` katı hydrate var.)
 2. **Kalan info view'lar** (FR-INFO-002): hizmet kapsama/kirlilik; renk körü palet
    ölçümü + kontrast denetimi (info view'lar şu an renk bağımlı).

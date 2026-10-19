@@ -161,7 +161,7 @@ Sahip: *"şu an proje senin… her adımını düşünerek planla; %100 emin olm
 - IndexedDB'de tek otomatik kayıt yuvası: oyun günü değişince canonical sim durumu yazılır; açılışta worker'ın katı hydrate doğrulamasından sonra geri yüklenir. Elle kaydetme, JSON dışa aktarma ve dosyadan içe aktarma düğmeleri eklendi.
 - Dışa aktarma `{ format, version, state }` envelope'u taşır; bilinmeyen biçim/sürüm veya 5 MiB üzeri içerik reddedilir. Sim şeması hydrate sırasında alan, limit, bina-hane ve harita invariant'larını ayrıca doğrular. Bozuk otomatik kayıt silinir; yeni şehir açılır ve HUD hata açıklamasını korur.
 - **GERÇEK SONUÇ:** 165/165 test (21 dosya); E2E 13/13, kayıt geri yükleme, bozuk kayıt ve mevcut otomatik kaydı koruyan hatalı dosya import senaryoları dahil; typecheck exit 0; lint 96 modül/213 bağımlılıkta 0 ihlal; build başarılı (601.89 kB JS/gzip 157.18 kB; 500 kB uyarısı); IP_CHECK_OK.
-- **Açık:** yalnız tek yerel yuva; online room persistence istemci kaydına alınmıyor. Zarfta kayıt biçimi sürümü var ama sim state için çok sürümlü migrasyon matrisi, manuel yuvalar ve cloud save yok. Kaydet-yükle sonrası devam hash kabulü §21'de doğrulandı. Oyun dengesi/M8 ve farklı ağ online deploy da açık.
+- **Açık (2026-10-19 Faz 1 Adım 1'de güncellendi):** manuel yuvalar ve zarf sürüm matrisi **tamam** (bkz. §29); online room persistence istemci kaydına alınmıyor. Sim state için çok sürümlü şema tablosu (`{ schemaVersion }`), cloud save ve oda persistence **açık**. Kaydet-yükle sonrası devam hash kabulü §21'de doğrulandı. Oyun dengesi/M8 ve farklı ağ online deploy da açık.
 
 ## 19. Güncelleme (2026-10-19) — Elektrik/su bilgi görünümü
 
@@ -236,6 +236,13 @@ Sahip: *"şu an proje senin… her adımını düşünerek planla; %100 emin olm
 - **Paket sınırı düzeltmesi (SECURITY):** kodda `MAX_NETWORK_PACKET_BYTES` 8192 iken belgelerde "4 KiB" yazıyordu. `networkLimits.test.ts` ile 32×32 tam harita `CLEAR_ZONE` paketinin 4096 baytı aşıp 8192'nin altında kaldığı ve `validateCommand`/`parseClientPacket` ile kabul edildiği ölçüldü; INTERFACES/SECURITY/DECISIONS D-025 ifadeleri 8 KiB olarak düzeltildi.
 - **GERÇEK SONUÇ (Faz 0 tam zinciri):** typecheck exit 0 · lint exit 0 (101 modül/226 bağımlılık, 0 ihlal) · test **181/181 GEÇTİ** (27 dosya; `--maxWorkers=1`) · build başarılı (616.61 kB JS / gzip 162.12 kB; 500 kB chunk uyarısı sürüyor) · IP_CHECK_OK · E2E **16/16 GEÇTİ (7,5 sn)**.
 - **Faz 3 barındırıcı tercihi (sahibin beyanı):** Cloudflare Quick Tunnel — resmî doküman ve blog doğrulaması: ücretsiz, hesap/alan adı gerekmez, `trycloudflare.com` rastgele URL süreç durunca kapanır, `--allowed-mail` ile ücretsiz e-posta davetli erişim. Adaylar: Render free (`render.yaml`) yedeğe alındı. Tünelleme: WS/Origin eşleşmesi, kalıcı URL yokluğu ve süreç yaşama **saha testiyle** doğrulanacak (Faz 3).
+
+## 29. Güncelleme (2026-10-19) — Faz 1 Adım 1: çoklu kayıt yuvası + zarf sürüm matrisi
+
+- `src/app/citySave.ts` → **`src/persistence/citySave.ts`** taşındı (ARCHITECTURE §3/§12'de planlanan katman modülü şimdi oluştu; yerel `AGENTS.md` yazıldı; dep-cruiser 101 modülde 0 ihlal). Yuvalar: `autosave` + `slot-1..3`; DOM select'ten gelen yuva değeri `isSaveSlotId` allowlist'iyle uygulama sınırında doğrulanır (SECURITY §9).
+- Zarf `version: 2` + `savedAt` (epoch ms). Okuma `ENVELOPE_MIGRATIONS` matrisinden geçer: v1→v2 (`savedAt: null`), v2 kimlik; v3/v0/kesirli/sayı olmayan sürüm ve `savedAt`'siz v2 reddedilir. Yazma (IndexedDB + dosya) daima v2. **Kapsam notu:** sim state içi `{ schemaVersion, ... }` migrasyon tablosu bu adımda yapılmadı — INTERFACES §7 ve §18'deki bu madde açık kalıyor; zarf sürümü yalnız dış dosya biçimini sürürler.
+- Kayıt paneli: yuva seçimi (boş/bozuk/saat/önceki-sürüm etiketli, `listCitySaves`), "Yuvadan yükle" → geçici worker hydrate → otomatik yuvaya yazım → sayfa yenileme (içe aktarma ile aynı kanıtlanmış yol; başarısızlıkta kayda dokunulmaz), "Şimdi kaydet" seçili yuvaya yazar.
+- **GERÇEK SONUÇ:** typecheck exit 0 · lint exit 0 (101 modül/226 bağımlılık, 0 ihlal) · test **190/190 GEÇTİ** (27 dosya; `--maxWorkers=1`) · E2E **17/17 GEÇTİ** (yeni yuva turu: ayrı anahtarlar + bükülmüş autosave + yuvadan geri yükleme) · build başarılı (619.49 kB JS / gzip 162.97 kB) · IP_CHECK_OK. Altın-seed hash'i değişmedi (sim'e dokunulmadı).
 
 ## 11. Devir notu (bir sonraki ajan için)
 

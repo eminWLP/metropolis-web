@@ -117,8 +117,8 @@ Oda kodu 96-bit kriptografik rastgele bearer davetidir; resume secret 256-bit'ti
 
 ## 7. Yerel şehir kaydı (M7 kısmi)
 
-- IndexedDB: database `metropolis-city-save`, object store `saves`, tek key `autosave`; değer `{ format: "metropolis-city-save", version: 1, state: string }`.
-- `state` alanı `canonicalSerialize` çıktısıdır; sim state şeması hydrate allowlist ve invariant kontrollerinden geçer. Envelope sürümü yalnız dış dosya biçimini sürümler; bu, tam sim şeması migrasyon tablosu değildir.
-- Autosave yeni oyun gününde ve elle kaydetmede yazılır. Açılışta hydrate başarısız olursa kayıt silinir, yeni şehir açılır, hata gösterilir.
+- IndexedDB: database `metropolis-city-save`, object store `saves`, anahtarlar `autosave | slot-1..3` (`persistence/citySave.ts` `SAVE_SLOT_IDS`); değer `{ format: "metropolis-city-save", version: 2, state: string, savedAt: number | null }`. Yazım daima v2'dir; okuma `ENVELOPE_MIGRATIONS` matrisiyle v1'i de kabul eder (v1'de `savedAt` yoktur → `null`), diğer/kesirli sürümler ve `savedAt`'siz v2 reddedilir.
+- `state` alanı `canonicalSerialize` çıktısıdır; sim state şeması hydrate allowlist ve invariant kontrollerinden geçer. Envelope sürümü yalnız dış dosya biçimini sürürler; bu, tam sim şeması migrasyon tablosu değildir (hâlâ açık, INTERFACES §3 / stateCodec).
+- Autosave yeni oyun gününde ve elle kaydetmede yazılır; elle kaydet/yükle seçilen yuvaya yönelir (yuva kimliği uygulama sınırında `isSaveSlotId` allowlist'inden geçer), yuvadan yükleme doğrulamadan sonra kaynak yuvayı koruyarak şehri otomatik yuvaya yazıp sayfayı yeniler. Açılışta hydrate başarısız olursa kayıt silinir, yeni şehir açılır, hata gösterilir.
 - Dosya içe aktarımı önce biçim/boyut denetimi, sonra geçici Worker hydrate doğrulaması yapar. Yalnız başarılı doğrulamadan sonra otomatik yuva IndexedDB transaction'ıyla değiştirilir; reddedilen dosya mevcut kayda dokunmaz.
 - Sim state gövdesi UTF-8 olarak 5 MiB, dış zarf 5 MiB + 256 bayt üst sınırına sahiptir. Multiplayer odası istemci yerel kaydına otomatik yazılmaz.
