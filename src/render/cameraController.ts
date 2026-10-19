@@ -28,8 +28,9 @@ export function createCameraController(
   camera: PerspectiveCamera,
   tiles: number
 ): CameraController {
-  let desired = makeOrbitView({ x: 0, y: 0, z: 0 });
-  const current = makeOrbitView({ x: 0, y: 0, z: 0 });
+  const startDistance = Math.max(36, tiles * 1.625);
+  let desired = makeOrbitView({ x: 0, y: 0, z: 0 }, -Math.PI / 4, 0.85, startDistance);
+  const current = makeOrbitView({ x: 0, y: 0, z: 0 }, -Math.PI / 4, 0.85, startDistance);
   let dragMode: "none" | "rotate" | "pan" = "none";
   let lastX = 0;
   let lastY = 0;

@@ -54,6 +54,31 @@ test("altyapı çip satırı açılışta kendi görseline sahiptir", async ({ p
   await expect(page.locator(".hud-infra")).toContainText("altyapı: santral 0", { timeout: 15000 });
 });
 
+test("şehir paneli M6 nüfus, talep ve mutluluk metriklerini gösterir", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Şehir durumu ve nedenleri" })).toBeVisible();
+  await expect(page.getByText(/Şehir durumu · Nüfus 0 · Kasa/)).toBeVisible();
+  await page.getByText(/Şehir durumu · Nüfus 0 · Kasa/).click();
+  await expect(page.getByText("Talep", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Mutluluk/).first()).toBeVisible();
+});
+
+test("elektrik görünümü üretici yokken kısıt varmış gibi boyamaz", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: "Bilgi görünümleri" });
+  await panel.getByRole("button", { name: "Elektrik" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Santral yok; simde elektrik kısıtı uygulanmıyor");
+});
+
+test("arazi değeri görünümü puan aralıklarını ve açıklamasını gösterir", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: "Bilgi görünümleri" });
+  await panel.getByRole("button", { name: "Arazi değeri" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Arazi değeri 25–100 · yol, altyapı ve hizmet yakınlığı");
+  await expect(panel.getByText("0–19: çok düşük")).toBeVisible();
+  await expect(panel.getByText("80–100: çok yüksek")).toBeVisible();
+});
+
 test("G ile santral aracı; yol-cepli boş hücrede yerleşim kuyruğa girer", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".hud-hint")).toContainText("sol çizim", { timeout: 15000 });
@@ -65,6 +90,9 @@ test("G ile santral aracı; yol-cepli boş hücrede yerleşim kuyruğa girer", a
 
   await scanAndPlace(page, cx, cy, "elektrik santralı: 1 hücre hazır", "komut kuyruğa alındı: elektrik santralı");
   await expect(page.locator(".hud-infra")).toContainText("santral 1", { timeout: 10000 });
+  const panel = page.getByRole("region", { name: "Bilgi görünümleri" });
+  await panel.getByRole("button", { name: "Elektrik" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Elektrik görünümü açık · turkuaz: bağlı");
 });
 
 test("yol hücresine hizmet yerleşimi ret alır", async ({ page }) => {

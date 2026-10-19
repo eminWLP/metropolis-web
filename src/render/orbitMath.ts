@@ -29,7 +29,7 @@ export function makeOrbitView(
   target: { x: number; y: number; z: number },
   theta = -Math.PI / 4,
   phi = 0.85,
-  distance = 60
+  distance = 36
 ): OrbitView {
   return { theta, phi, distance, target: { ...target } };
 }

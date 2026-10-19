@@ -1,0 +1,9 @@
+.explain-panel{max-width:420px;max-height:65vh;overflow:auto;padding:10px 14px;border:1px solid rgba(140,170,220,.3);border-radius:8px;background:rgba(10,14,26,.92);color:#d8e6ff;font:12px/1.5 system-ui,sans-serif;pointer-events:auto}
+.explain-header{margin:0 0 8px;font-size:16px}
+.explain-panel summary{cursor:pointer;list-style:none}
+.explain-panel summary::-webkit-details-marker{display:none}
+.explain-grid{display:grid;gap:10px}
+.explain-grid h3{margin:8px 0 4px;font-size:13px}
+.explain-panel p{margin:4px 0}
+.explain-panel ul{margin:4px 0;padding-left:18px}
+.explain-panel li{margin:2px 0}

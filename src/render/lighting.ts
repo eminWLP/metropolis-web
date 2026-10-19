@@ -17,13 +17,13 @@ export interface LightingRig {
 
 const SUN_COLOR_DAWN = new Color(0xffb46b);
 const SUN_COLOR_NOON = new Color(0xfff4e0);
-const HEMI_SKY_NIGHT = new Color(0x16233f);
+const HEMI_SKY_NIGHT = new Color(0x34445f);
 const HEMI_SKY_DAY = new Color(0xbcd8ff);
-const HEMI_GROUND = new Color(0x4a4636);
+const HEMI_GROUND = new Color(0x746b58);
 
 export function createLighting(tiles: number): LightingRig {
-  const hemi = new HemisphereLight(HEMI_SKY_DAY, HEMI_GROUND, 0.55);
-  const ambient = new AmbientLight(new Color(0x1c2330), 0.25);
+  const hemi = new HemisphereLight(HEMI_SKY_DAY, HEMI_GROUND, 0.95);
+  const ambient = new AmbientLight(new Color(0x555363), 0.78);
 
   const sun = new DirectionalLight(0xfff4e0, 2.4);
   sun.castShadow = true;
@@ -54,13 +54,13 @@ export function createLighting(tiles: number): LightingRig {
       sun.position.copy(sunDirection).multiplyScalar(tiles * 4);
 
       const daylight = MathUtils.smoothstep(elevation, -0.08, 0.35);
-      sun.intensity = 0.06 + 2.5 * daylight;
+      sun.intensity = 0.12 + 2.1 * daylight;
       sunColor.copy(SUN_COLOR_DAWN).lerp(SUN_COLOR_NOON, MathUtils.clamp(daylight * 1.4, 0, 1));
       sun.color.copy(sunColor);
 
       hemi.color.copy(HEMI_SKY_NIGHT).lerp(HEMI_SKY_DAY, daylight);
-      hemi.intensity = 0.14 + 0.5 * daylight;
-      ambient.intensity = 0.22 + 0.1 * daylight;
+      hemi.intensity = 0.95 + 0.35 * daylight;
+      ambient.intensity = 0.78 + 0.12 * daylight;
       return daylight;
     },
     dispose(): void {

@@ -9,6 +9,8 @@
 import { Raycaster, Vector2, type Mesh } from "three";
 import { SimClient, type SimSnapshot } from "../worker/simClient";
 import { createDevHud } from "../ui/devHud";
+import Explain from "../ui/Explain";
+import { render } from "preact";
 import { createStage } from "../render/scene";
 import { createLighting } from "../render/lighting";
 import { createTerrainGroup } from "../render/mapMesh";
@@ -41,6 +43,13 @@ import { bindMapPointer } from "./pointerTools";
 import { createBuildingStream, buildingTuplesNow, type BuildingTuple } from "./snapshotViews";
 import { cellsRoadFronted } from "../core/rules";
 import { MAP_TILES, TICKS_PER_DAY } from "../sim-api/config";
+import { MultiplayerClient, defaultServerUrl } from "./multiplayerClient";
+import { createMultiplayerPanel } from "../ui/multiplayerPanel";
+import { createInfoViewPanel } from "../ui/infoViewPanel";
+import { CitySaveController } from "./saveController";
+import { createInfoOverlay } from "../render/infoOverlay";
+import type { InfoViewKind } from "../render/infoViewData";
+import { createOnboardingPanel } from "../ui/onboardingPanel";
 
 const BOOT_SEED = 42;
 const FPS_ALPHA = 0.08;
@@ -56,8 +65,19 @@ app.style.height = "100vh";
 app.style.overflow = "hidden";
 
 const hud = createDevHud(app);
+const cityPanel = document.createElement("div");
+cityPanel.style.cssText = "position:absolute;top:12px;right:12px;z-index:20;max-width:460px;pointer-events:none";
+app.appendChild(cityPanel);
+const onboarding = createOnboardingPanel(app);
+cityPanel.addEventListener("click", (event) => {
+  if (event.target instanceof Element && event.target.closest(".explain-header") !== null) {
+    onboarding.observeCityStatus();
+  }
+});
 const pacer = createPacer();
 const client = new SimClient();
+const citySaves = new CitySaveController(client);
+let multiplayer: MultiplayerClient | null = null;
 const buildingStream = createBuildingStream();
 
 let snapshot: SimSnapshot | null = null;
@@ -68,14 +88,15 @@ let simMsSmoothed = 0;
 let commandSeq = 0;
 let currentTool: ToolId = "street";
 let lastRoadVersion = -1;
+let activeInfoView: InfoViewKind | null = null;
 
 const terrain = generateTerrain(BOOT_SEED, MAP_TILES);
 const stage = createStage(app, MAP_TILES);
-const terrainGroup = createTerrainGroup(terrain);
-stage.scene.add(terrainGroup);
+const terrainLayer = createTerrainGroup(terrain);
+stage.scene.add(terrainLayer.group);
 
-/** Raycast hedefi: arazi mesh'i grup değil (M3 referansı: terrainGroup.children[0]). */
-const surfaceMesh = terrainGroup.children[0] as Mesh;
+/** Raycast hedefi: arazi mesh'i terrain grubunun ilk çocuğudur. */
+const surfaceMesh = terrainLayer.group.children[0] as Mesh;
 
 const roadLayer = createRoadLayer(MAP_TILES);
 stage.scene.add(roadLayer.group);
@@ -89,6 +110,29 @@ const buildingLayer = createBuildingLayer(MAP_TILES);
 stage.scene.add(buildingLayer.group);
 const serviceLayer = createServiceLayer(MAP_TILES);
 stage.scene.add(serviceLayer.group);
+const infoOverlay = createInfoOverlay(MAP_TILES);
+stage.scene.add(infoOverlay.group);
+const infoViewPanel = createInfoViewPanel(app, (view) => {
+  activeInfoView = view;
+  refreshInfoView();
+});
+
+function refreshInfoView(next: SimSnapshot | null = snapshot): void {
+  const sourceAvailable = next !== null && infoOverlay.refresh({
+    view: activeInfoView,
+    roads: next.roads,
+    zones: next.zones,
+    serviceCells: next.serviceCells,
+    power: next.power,
+    water: next.water,
+    roadsVersion: next.roadsVersion,
+    zonesVersion: next.zonesVersion,
+    serviceVersion: next.serviceVersion,
+    buildingsVersion: next.buildingsVersion,
+    terrain
+  });
+  infoViewPanel.setState(activeInfoView, sourceAvailable);
+}
 
 const lighting = createLighting(MAP_TILES);
 stage.scene.add(lighting.hemi, lighting.ambient, lighting.sun, lighting.sun.target);
@@ -211,8 +255,7 @@ const ROAD_NAMES: Readonly<Record<RoadToolName, string>> = {
 /** Komutu kuyruğa alır; sim ret döndürürse (ör. no_road_access) ipucu dürüst
  *  güncellenir (FR-ROAD-005'ın M4 tüketimi). */
 function enqueueWithFeedback(command: unknown, successHint: string): void {
-  void client
-    .enqueue([command])
+  void dispatchCommand(command)
     .then((snap) => {
       const rejection = snap.rejections[0];
       if (rejection !== undefined) {
@@ -225,6 +268,16 @@ function enqueueWithFeedback(command: unknown, successHint: string): void {
       console.error("enqueue hata", error);
       hud.setHint("komut kuyruğu hatası (konsol)");
     });
+}
+
+function dispatchCommand(command: unknown): Promise<SimSnapshot> {
+  if (multiplayer?.sessionActive) {
+    return multiplayer.submit(command).then(() => {
+      if (snapshot === null) throw new Error("şehir snapshot henüz hazır değil");
+      return snapshot;
+    });
+  }
+  return client.enqueue([command]);
 }
 
 function commitCells(cells: readonly number[]): void {
@@ -284,7 +337,9 @@ function clearSingleCell(clientX: number, clientY: number): void {
     hud.setHint(`geçersiz — ${composed.reason}`);
     return;
   }
-  void client.enqueue([composed.command]);
+  void dispatchCommand(composed.command).catch((error: unknown) => {
+    hud.setHint(error instanceof Error ? `ret: ${error.message}` : "komut gönderilemedi");
+  });
   hud.setHint("sağ tık: zon silme 1 hücre");
 }
 
@@ -293,6 +348,10 @@ let buildingCellSet = new Set<number>();
 
 function onSnapshot(next: SimSnapshot): void {
   snapshot = next;
+  onboarding.update(next);
+  refreshInfoView(next);
+  citySaves.onSnapshot(next, multiplayer?.sessionActive ?? false, hud.setHint);
+  render(Explain({ stats: next.stats, explain: next.explain, money: next.money, happiness: next.currentHappiness }), cityPanel);
   if (next.roadsVersion !== lastRoadVersion) {
     lastRoadVersion = next.roadsVersion;
     roadLayer.refresh(next.roads, next.roadsVersion, terrain);
@@ -320,6 +379,22 @@ function onSnapshot(next: SimSnapshot): void {
   }
 }
 
+const multiplayerPanel = createMultiplayerPanel(
+  app,
+  defaultServerUrl(),
+  (url) => multiplayer!.createRoom(url),
+  (url, code) => multiplayer!.joinRoom(url, code),
+  (url) => multiplayer!.resumeRoom(url),
+  () => multiplayer!.leaveRoom()
+);
+multiplayer = new MultiplayerClient({
+  sim: client,
+  onSnapshot,
+  onStatus: (status) => multiplayerPanel.setStatus(status)
+});
+
+citySaves.mount(app, () => snapshot, () => multiplayer?.sessionActive ?? false);
+
 /** M5 altyapı çip metni: üretici sayısı, karanlık binalar, çöp tamponu. */
 function infraText(next: SimSnapshot, buildings: readonly BuildingTuple[]): string {
   let plants = 0;
@@ -345,9 +420,8 @@ function infraText(next: SimSnapshot, buildings: readonly BuildingTuple[]): stri
 
 function setSpeed(speed: 0 | 1 | 2 | 3): void {
   commandSeq += 1;
-  void client.enqueue([
-    { id: `dev-speed-${commandSeq}`, tick: snapshot?.tick ?? 0, type: "SET_SPEED", payload: { speed } }
-  ]);
+  void dispatchCommand({ id: `dev-speed-${commandSeq}`, tick: snapshot?.tick ?? 0, type: "SET_SPEED", payload: { speed } })
+    .catch((error: unknown) => hud.setHint(error instanceof Error ? `ret: ${error.message}` : "hız komutu gönderilemedi"));
 }
 
 function bindKeyboard(): void {
@@ -385,8 +459,10 @@ function frameLoop(): void {
   previousNow = now;
 
   const speed = snapshot?.speed ?? 0;
-  const ticks = pacer.stepFor(elapsed, speed);
-  if (ticks > 0 && !requestInFlight) {
+  const onlineSession = multiplayer?.sessionActive ?? false;
+  if (onlineSession) pacer.reset();
+  const ticks = onlineSession ? 0 : pacer.stepFor(elapsed, speed);
+  if (!onlineSession && ticks > 0 && !requestInFlight) {
     requestInFlight = true;
     client
       .advance(ticks)
@@ -402,6 +478,7 @@ function frameLoop(): void {
   const tick = snapshot?.tick ?? 0;
   const daylight = lighting.updateForDayFraction((tick % TICKS_PER_DAY) / TICKS_PER_DAY);
   stage.setSkyFor(daylight);
+  terrainLayer.setDaylight(daylight);
   stage.renderer.render(stage.scene, stage.camera);
 
   fpsSmoothed += (1000 / Math.max(elapsed, 1) - fpsSmoothed) * FPS_ALPHA;
@@ -423,9 +500,10 @@ function frameLoop(): void {
 
 void (async () => {
   try {
-    onSnapshot(await client.init(BOOT_SEED));
+    const boot = await citySaves.initialize(BOOT_SEED);
+    onSnapshot(boot.snapshot);
     hud.setTool(toolLabel(currentTool));
-    hud.setHint("fare: sol çizim · Shift+sol pan · sağ döndür · Tab araçlar");
+    hud.setHint(boot.hint || "fare: sol çizim · Shift+sol pan · sağ döndür · Tab araçlar");
     bindKeyboard();
     bindMapPointer(stage.renderer.domElement, {
       pickCellAt,

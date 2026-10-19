@@ -11,16 +11,21 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
-  MeshStandardMaterial
+  MeshBasicMaterial
 } from "three";
 import type { TerrainData } from "../sim/terrain";
 
 export const HEIGHT_SCALE_M = 6; // [0,1) → metre: hafif dalgalı görünüm (roads.ts de bunu okur)
 
-const COLOR_LOW = new Color(0x4d7330);
-const COLOR_HIGH = new Color(0x8a9a5b);
+const COLOR_LOW = new Color(0x617a46);
+const COLOR_HIGH = new Color(0xc4ad72);
 
-export function createTerrainGroup(terrain: TerrainData): Group {
+export interface TerrainLayer {
+  readonly group: Group;
+  setDaylight(daylight: number): void;
+}
+
+export function createTerrainGroup(terrain: TerrainData): TerrainLayer {
   const tiles = terrain.tiles;
   const nodeCount = tiles + 1;
   const nodeTotal = nodeCount * nodeCount;
@@ -58,15 +63,34 @@ export function createTerrainGroup(terrain: TerrainData): Group {
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  shadeBySlope(geometry);
 
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  const material = new MeshBasicMaterial({ vertexColors: true, fog: true });
   const surface = new Mesh(geometry, material);
-  surface.receiveShadow = true;
+  // WebGL gölge/ışık farkları koyu başlangıç saatinde arazi renklerini eziyordu.
+  surface.receiveShadow = false;
   surface.castShadow = false;
 
   const group = new Group();
   group.add(surface, createTileEdgeLines(terrain));
-  return group;
+  return {
+    group,
+    setDaylight(daylight): void {
+      // Emissive renkli zemin karanlık saatlerde okunur kalır; gün doğumunda gerçek palette döner.
+      material.color.setScalar(0.55 + 0.45 * Math.max(0, Math.min(1, daylight)));
+    }
+  };
+}
+
+function shadeBySlope(geometry: BufferGeometry): void {
+  const colors = geometry.getAttribute("color");
+  const normals = geometry.getAttribute("normal");
+  for (let index = 0; index < colors.count; index++) {
+    const upward = Math.max(0, normals.getY(index));
+    const factor = 0.72 + upward * 0.28;
+    colors.setXYZ(index, colors.getX(index) * factor, colors.getY(index) * factor, colors.getZ(index) * factor);
+  }
+  colors.needsUpdate = true;
 }
 
 function createTileEdgeLines(terrain: TerrainData): LineSegments {

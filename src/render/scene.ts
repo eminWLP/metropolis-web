@@ -6,7 +6,7 @@
 
 import { ACESFilmicToneMapping, Color, Fog, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from "three";
 
-const NIGHT_COLOR = new Color(0x0b1026);
+const NIGHT_COLOR = new Color(0x303c50);
 const DAWN_COLOR = new Color(0xd8a26a);
 const DAY_COLOR = new Color(0x9ec9ee);
 const DAWN_END = 0.35;

@@ -9,6 +9,12 @@ import {
 } from "../../src/render/orbitMath";
 
 describe("orbit matematik (FR-CAM-001)", () => {
+  it("başlangıç kadrajı küçük 16×16 şehri okunur ölçekte gösterir", () => {
+    const view = makeOrbitView({ x: 0, y: 0, z: 0 });
+    expect(view.distance).toBe(36);
+    expect(computeEye(view).y).toBeGreaterThan(0);
+  });
+
   it("göz pozisyonu küresel formülle birebir", () => {
     // theta=0 → kamera +z ekseni üstünde; phi cos bileşeni yükseklik verir.
     const view = makeOrbitView({ x: 0, y: 0, z: 0 }, 0, Math.PI / 2, 40);

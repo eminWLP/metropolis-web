@@ -6,8 +6,21 @@ import { expect, test } from "@playwright/test";
 test("sahne açılır ve HUD canlıdır", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".hud-block")).toContainText("sim adım");
+  await expect(page.getByRole("region", { name: "Başlangıç rehberi" })).toContainText("İlk sokağını çiz");
   const canvas = page.locator("canvas");
   await expect(canvas).toHaveCount(1);
+});
+
+test("başlangıç rehberi atlanabilir ve tercih saklanır", async ({ page }) => {
+  await page.goto("/");
+  const guide = page.getByRole("region", { name: "Başlangıç rehberi" });
+  await expect(guide).toContainText("İlk sokağını çiz");
+  await page.getByRole("button", { name: "Rehberi atla" }).click();
+  await expect(guide).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("metropolis.guide.dismissed.v1"))).toBe("1");
+  await page.reload();
+  await expect(page.locator(".hud-block")).toContainText("sim adım", { timeout: 15000 });
+  await expect(page.getByRole("region", { name: "Başlangıç rehberi" })).toHaveCount(0);
 });
 
 test("fareyle yol çizimi komutu kuyruğa girer", async ({ page }) => {
