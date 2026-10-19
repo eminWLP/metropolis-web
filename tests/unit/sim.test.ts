@@ -165,15 +165,16 @@ describe("yol komutları (M3 sim tarafı)", () => {
 
   it("sınır dışı / tekrarlı / aşırı hücre ret listesiyle döner", () => {
     const state = createSimState(8);
+    const outOfRange = state.tiles * state.tiles; // ilk geçersiz hücre (D-033: 1024)
     const overflow = Array.from({ length: 513 }, (_, i) => i);
     const result = applyCommands(state, [
-      roadCommand("k1", [0, 999], 1),
+      roadCommand("k1", [0, outOfRange], 1),
       roadCommand("k2", [7, 7], 1),
       roadCommand("k3", overflow, 1)
     ]);
     expect(result.accepted).toBe(0);
     expect(result.rejections.map((r) => r.detail)).toEqual([
-      "hücre dış aralık: 999",
+      `hücre dış aralık: ${outOfRange}`,
       "hücre listesi tekrarlı: 7",
       "hücre sayısı üst sınır aşıyor: 513 > 512"
     ]);

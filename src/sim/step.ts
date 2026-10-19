@@ -7,11 +7,14 @@
 import { validateCommand, cellsRoadFronted, type CommandBounds, type ValidatedCommand } from "../core/rules";
 import { ROAD_NONE } from "../sim-api/commands";
 import type { CommandRejection } from "../sim-api/commands";
-import { MAX_PENDING_COMMANDS, MAX_ROAD_CELLS, MAX_ZONE_CELLS, TICKS_PER_DAY } from "../sim-api/config";
+import { MAX_EVENTS, MAX_PENDING_COMMANDS, MAX_ROAD_CELLS, MAX_ZONE_CELLS, ROAD_COST_PER_CELL, SERVICE_COST, TICKS_PER_DAY } from "../sim-api/config";
 import { growthDay } from "./growth";
 import { applyBulldoze, applyClearZone, applyZone } from "./zones";
 import { applyBuildService } from "./services";
 import { applyGarbageDay, refreshInfrastructure } from "./infrastructure";
+import { expireHouseholds } from "./households";
+import { chargeExecution, economyPeriod, isPeriodBoundary } from "./economy";
+import { refreshHappiness } from "./happiness";
 import type { SimEvent, SimState } from "./state";
 
 export interface EnqueueResult {
@@ -72,7 +75,7 @@ export function applyCommands(state: SimState, inputs: unknown[]): EnqueueResult
 }
 
 function logRejection(state: SimState, code: CommandRejection["code"], detail: string): void {
-  state.events.push({ tick: state.tick, kind: "COMMAND_REJECTED", detail: `${code} ${detail}` });
+  pushEvent(state, "COMMAND_REJECTED", `${code} ${detail}`);
 }
 
 function rejectOf(input: unknown, code: CommandRejection["code"], detail: string): CommandRejection {
@@ -99,11 +102,17 @@ export function stepSim(state: SimState, ticks: number): void {
     state.tick += 1;
     const nextDay = Math.floor(state.tick / TICKS_PER_DAY);
     if (nextDay !== prevDay) {
-      // Sistem sırası (SYSTEM_SPEC §1, §6 + M5 §7/§8): taze şebeke → bina
-      // yaşam döngüsü → çöp pasoğu (gün sınırlarında).
-      refreshInfrastructure(state);
+      // Sistem sırası (SYSTEM_SPEC §1, §6, §9, §10): taze şebeke → dönem
+      // bütçesi (12 günde bir) → ölüm taraması → bina yaşam döngüsü (gerçek
+      // talep + hane dolumu) → çöp pasoğu → mutluluk tazesi (gün sınırları).
+      if (isPeriodBoundary(nextDay)) {
+        economyPeriod(state, nextDay);
+      }
+      expireHouseholds(state, nextDay);
       growthDay(state, nextDay);
       applyGarbageDay(state);
+      refreshHappiness(state);
+      refreshInfrastructure(state);
     }
     // Komut anındaki mutasyonlardan sonra türetilmiş ağlar tazelensin.
     refreshInfrastructure(state);
@@ -119,6 +128,16 @@ function executeCommand(state: SimState, command: ValidatedCommand): void {
       break;
     case "BUILD_ROAD": {
       const cells = command.payload.cells;
+      if (cells.every((cell) => state.roads[cell] === command.payload.kind)) {
+        state.applied += 1;
+        pushEvent(state, "ROAD_BUILT", `cells=${cells.length} changed=0 kind=${command.payload.kind}`);
+        break;
+      }
+      const debt = chargeFor(state, command.id, ROAD_COST_PER_CELL[command.payload.kind] * cells.length);
+      if (debt !== null) {
+        pushEvent(state, "COMMAND_REJECTED", `${debt.commandId}: ${debt.code} ${debt.detail}`);
+        break;
+      }
       let changed = 0;
       for (const cell of cells) {
         if (state.roads[cell] !== command.payload.kind) {
@@ -177,6 +196,11 @@ function executeCommand(state: SimState, command: ValidatedCommand): void {
       break;
     }
     case "BUILD_SERVICE": {
+      const debt = chargeFor(state, command.id, SERVICE_COST[command.payload.kind]);
+      if (debt !== null) {
+        pushEvent(state, "COMMAND_REJECTED", `${debt.commandId}: ${debt.code} ${debt.detail}`);
+        break;
+      }
       const result = applyBuildService(state, command.payload.cells, command.payload.kind);
       if (result.rejection !== null) {
         pushEvent(state, "COMMAND_REJECTED", `${command.id}: ${result.rejection.code} ${result.rejection.detail}`);
@@ -190,4 +214,16 @@ function executeCommand(state: SimState, command: ValidatedCommand): void {
 
 function pushEvent(state: SimState, kind: SimEvent["kind"], detail: string): void {
   state.events.push({ tick: state.tick, kind, detail });
+  // Olay günlüğü deterministik budanır: kanonik kayıt büyümesi üst sınırlıdır
+  // (MAX_EVENTS; en eski olaylar düşer).
+  if (state.events.length > MAX_EVENTS) {
+    state.events.splice(0, state.events.length - MAX_EVENTS);
+  }
+}
+
+/** İcra anı kamusal maliyet tahsisi (§10); kasa sınırı aşılırsa ret döner. */
+function chargeFor(state: SimState, commandId: string, cost: number): CommandRejection | null {
+  const debt = chargeExecution(state, cost);
+  if (debt === null) return null;
+  return { commandId, code: "no_funds", detail: debt.detail };
 }

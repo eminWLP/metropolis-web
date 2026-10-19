@@ -25,8 +25,18 @@ const GOLDEN_SEED = 42;
  *  power/water şebeke haritaları (SYSTEM_SPEC §8 "yerel ağlar hash'e girer";
  *  boş haritada da alan) anahtar sırasına girdi (INTERFACES §3; kasıtlı şema
  *  değişikliği, gerekçe kayıtlı; iki bağımsız koşu birebir aynı değeri üretti)
- *  → 0dc32e7aeb4d7bca. */
-const GOLDEN_HASH = "0dc32e7aeb4d7bca";
+ *  → 0dc32e7aeb4d7bca.
+ *  Güncellendi (2026-10-19, M6): haneler, kimlik sayacı, kasa, günlük mutluluk,
+ *  son dönem bütçesi ve olay çıktısı kanonik şemaya girdi (INTERFACES §3;
+ *  oyun-durumu round-trip gereksinimi; storedHappiness durumu ayrı kayda girdi;
+ *  tekrar koşuları birebir) → d46a3cf640575f65.
+ *  Güncellendi (2026-10-19, D-033): MAP_TILES 16 → 32 — kanonik şemaya giren
+ *  tiles değeri ve roads base64 uzunluğu değişti (kasıtlı harita kararı,
+ *  sahibin onayı; D-021'i günceller). Kök neden sınaması: yalnız MAP_TILES=16'ya
+ *  çevrildiğinde eski kilit d46a3cf640575f65 birebir geçti → değişimin tek
+ *  kaynağı harita boyutu; iki bağımsız süreç aynı yeni değeri üretti)
+ *  → f9c13ee90dc3de77. */
+const GOLDEN_HASH = "f9c13ee90dc3de77";
 
 describe("altın-seed determinizm (M1 çıkış kanıtı)", () => {
   function scriptedRun(speed: 0 | 1 | 2 | 3): string {

@@ -9,9 +9,11 @@ import { createSimState, type SimState } from "../sim/state";
 import { applyCommands, stepSim } from "../sim/step";
 import { snapshotOf } from "../sim/serialize";
 import type { Snapshot } from "../sim/serialize";
+import { deserializeState } from "../sim/serialize";
 
 export type WorkerRequest =
   | { readonly kind: "INIT"; readonly id: string; readonly seed: number }
+  | { readonly kind: "SYNC"; readonly id: string; readonly state: string }
   | { readonly kind: "ENQUEUE"; readonly id: string; readonly commands: unknown[] }
   | { readonly kind: "STEP_N"; readonly id: string; readonly ticks: number };
 
@@ -35,6 +37,13 @@ export function handleMessage(request: WorkerRequest, post: Post): void {
   snap.power.buffer as ArrayBuffer,
   snap.water.buffer as ArrayBuffer
 ]);
+      break;
+    }
+    case "SYNC": {
+      state = deserializeState(request.state);
+      const snap = snapshotOf(state, request.id);
+      post(snap, [snap.bytes, snap.roads.buffer as ArrayBuffer, snap.zones.buffer as ArrayBuffer,
+        snap.serviceCells.buffer as ArrayBuffer, snap.power.buffer as ArrayBuffer, snap.water.buffer as ArrayBuffer]);
       break;
     }
     case "ENQUEUE": {

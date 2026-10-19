@@ -26,16 +26,20 @@ function roadRow(state: SimState, until: number): void {
   for (let x = 0; until > x; x++) state.roads[x] = 1;
 }
 
+/** Satır-bağımsız hücre indeksi (D-033 sonrası 32×32): x + y * tiles. */
+function cellAt(state: SimState, x: number, y: number): number {
+  return y * state.tiles + x;
+}
+
 /** O ailesi etkin bina ekleyici (30 adet, 15+15): y=2 satırı x0..14 (yol y=1'e
  *  komşu), y=4 satırı x0..14 (yol y=3'e komşu) — x15 sütunu iki yol katını
- *  birleştirir (31→47→63→79); ikinci döngüdeki x0..4 hücreleri (64..68)
- *  yol y=3'e komşudur. */
+ *  birleştirir; ikinci döngüdeki x0..4 hücreleri y=3 yoluna komşudur. */
 function addOfficeGrid(state: SimState, startId: number): void {
   let id = startId;
   for (let x = 0; 15 > x; x++) {
     state.buildings.push({
       id,
-      cell: 32 + x, // (x, 2)
+      cell: cellAt(state, x, 2),
       kind: ZONE_O,
       level: 1,
       state: BUILDING_ACTIVE,
@@ -48,7 +52,7 @@ function addOfficeGrid(state: SimState, startId: number): void {
   for (let x = 0; 15 > x; x++) {
     state.buildings.push({
       id,
-      cell: 64 + x, // (x, 4)
+      cell: cellAt(state, x, 4),
       kind: ZONE_O,
       level: 1,
       state: BUILDING_ACTIVE,
@@ -60,13 +64,13 @@ function addOfficeGrid(state: SimState, startId: number): void {
   }
 }
 
-/** Şebeke testi iskeleti: y=1 (16..31) ve y=3 (48..63) yol katları; ilk
- *  katları birleştiren x=15 sütunu (47, 79); santral (0,0)=0 → y=1 şarj olur. */
+/** Şebeke testi iskeleti: y=1 (x0..15) ve y=3 (x0..15) yol katları; ilk
+ *  katları birleştiren x=15 sütunu (y=2, y=4); santral (0,0) → y=1 şarj olur. */
 function gridScenario(state: SimState): void {
-  for (let x = 0; 16 > x; x++) state.roads[16 + x] = 1;
-  for (let x = 0; 16 > x; x++) state.roads[48 + x] = 1;
-  state.roads[47] = 1; // (15, 2) — y=1 ↔ y=3 bağlantısı
-  state.roads[79] = 1; // (15, 4) — y=3 ↔ y=4 kenarı yalnız y=3'ten beslenir
+  for (let x = 0; 16 > x; x++) state.roads[cellAt(state, x, 1)] = 1;
+  for (let x = 0; 16 > x; x++) state.roads[cellAt(state, x, 3)] = 1;
+  state.roads[cellAt(state, 15, 2)] = 1; // y=1 ↔ y=3 bağlantısı
+  state.roads[cellAt(state, 15, 4)] = 1; // y=3'e komşu; yalnız y=3'ten beslenir
 }
 
 describe("refreshInfrastructure (M5 şebeke)", () => {
@@ -82,42 +86,44 @@ describe("refreshInfrastructure (M5 şebeke)", () => {
   it("santral yol ağını şarj eder; kaynak hücresi ve yol şeridi girişli", () => {
     const state = createSimState(2);
     roadRow(state, 10);
-    // santral (2,1)=18 — komşu yol (2,0)=2
-    expect(applyBuildService(state, [18], SERVICE_PLANT).rejection).toBeNull();
+    const plant = cellAt(state, 2, 1); // santral — komşu yol (2,0)
+    expect(applyBuildService(state, [plant], SERVICE_PLANT).rejection).toBeNull();
     refreshInfrastructure(state);
-    expect(state.power[18]).toBe(1); // kaynak
+    expect(state.power[plant]).toBe(1); // kaynak
     expect(state.power[0]).toBe(1); // yol iletimi
     expect(state.power[9]).toBe(1); // şerit sonuna kadar taşınır
-    expect(state.power[34]).toBe(0); // (2,2) boş hücre şarj taşımaz
+    expect(state.power[cellAt(state, 2, 2)]).toBe(0); // boş hücre şarj taşımaz
   });
 
   it("arz < talep: kesinti id artan sırada keser (aynı aile); kapasite sınırı", () => {
     const state = createSimState(3);
     gridScenario(state);
-    addOfficeGrid(state, 100); // 21 × 3 = 63 talep > 60 kapasite
+    addOfficeGrid(state, 100); // 30 × 3 = 90 talep > 60 kapasite
     expect(applyBuildService(state, [0], SERVICE_PLANT).rejection).toBeNull(); // santral (0,0) y=1 yoluna komşu
     refreshInfrastructure(state);
-    expect(state.power[32]).toBe(1); // id 100 — ilk sıra
-    expect(state.power[68]).toBe(1); // id 119 — bütçe tam bitiyor (20×3=60)
-    expect(state.power[69]).toBe(0); // id 120 — kesintili
+    expect(state.power[cellAt(state, 0, 2)]).toBe(1); // id 100 — ilk sıra
+    expect(state.power[cellAt(state, 4, 4)]).toBe(1); // id 119 — bütçe tam bitiyor (20×3=60)
+    expect(state.power[cellAt(state, 5, 4)]).toBe(0); // id 120 — kesintili
   });
 
   it("bağlantısız tüketici haritalara girişli olmaz (karanlık hücre)", () => {
     const state = createSimState(4);
     roadRow(state, 5);
-    state.buildings.push({ id: 300, cell: 161, kind: ZONE_O, level: 1, state: BUILDING_ACTIVE, occupancy: 0, readyDay: 0, stressDays: 0 });
-    expect(applyBuildService(state, [18], SERVICE_PLANT).rejection).toBeNull();
+    const dark = cellAt(state, 1, 10); // hiçbir yol hücresine komşu değil
+    state.buildings.push({ id: 300, cell: dark, kind: ZONE_O, level: 1, state: BUILDING_ACTIVE, occupancy: 0, readyDay: 0, stressDays: 0 });
+    expect(applyBuildService(state, [cellAt(state, 2, 1)], SERVICE_PLANT).rejection).toBeNull();
     refreshInfrastructure(state);
-    expect(state.power[161]).toBe(0);
+    expect(state.power[dark]).toBe(0);
     expect(state.serviceBuildings).toHaveLength(1); // santral yerinde
   });
 
   it("pompa ayrı ağ; su girişi water haritasında; power sıfır kalır", () => {
     const state = createSimState(5);
     roadRow(state, 10);
-    expect(applyBuildService(state, [18], SERVICE_PUMP).rejection).toBeNull();
+    const pump = cellAt(state, 2, 1);
+    expect(applyBuildService(state, [pump], SERVICE_PUMP).rejection).toBeNull();
     refreshInfrastructure(state);
-    expect(state.water[18]).toBe(1);
+    expect(state.water[pump]).toBe(1);
     expect(state.water[0]).toBe(1);
     expect(state.water[9]).toBe(1);
     expect(state.power.every((v) => v === 0)).toBe(true);
@@ -126,15 +132,15 @@ describe("refreshInfrastructure (M5 şebeke)", () => {
   it("kapsama izokronu: yol-adımı BFS; yarıçap dışı kapsam dışı", () => {
     const state = createSimState(6);
     roadRow(state, 6); // yol (0..5, 0)
-    // polis (1,1)=17 — yol-cepli (komşu yol (1,0)=1); roads[1] yol, hücre 17 boş
-    expect(applyBuildService(state, [17], SERVICE_POLICE).rejection).toBeNull();
+    const station = cellAt(state, 1, 1); // polis — yol-cepli (komşu yol (1,0))
+    expect(applyBuildService(state, [station], SERVICE_POLICE).rejection).toBeNull();
     const coverage = serviceCoverage(state, SERVICE_POLICE);
     // radius 3: tohum (1,0) depth1 → depth2: (0,0),(2,0) → depth3: (3,0) → (4,0) dışarıda
     expect((coverage[1] ?? 0)).toBeGreaterThan(0);
     expect((coverage[3] ?? 0)).toBeGreaterThan(0);
     expect((coverage[4] ?? 0)).toBe(0);
-    expect(isCellCovered(coverage, 17, state.tiles)).toBe(true); // (1,1) bina hücresi
-    expect(isCellCovered(coverage, 22, state.tiles)).toBe(false);
+    expect(isCellCovered(coverage, station, state.tiles)).toBe(true); // bina hücresi
+    expect(isCellCovered(coverage, cellAt(state, 6, 1), state.tiles)).toBe(false);
   });
 
   it("çöp pasoğu: üretim birikir; depo kapasitesine dek düşer; alt sınır 0", () => {
@@ -154,10 +160,11 @@ describe("refreshInfrastructure (M5 şebeke)", () => {
   it("BULLDOZE hizmet tesisini kaldırır; SERVICE_REMOVED düşer, versiyon artar", () => {
     const state = createSimState(8);
     roadRow(state, 10);
-    expect(applyBuildService(state, [18], SERVICE_PLANT).rejection).toBeNull();
+    const plant = cellAt(state, 2, 1);
+    expect(applyBuildService(state, [plant], SERVICE_PLANT).rejection).toBeNull();
     const before = state.serviceVersion;
-    expect(applyBulldoze(state, [18]).changed).toBe(1);
-    expect(state.serviceCells[18]).toBe(0);
+    expect(applyBulldoze(state, [plant]).changed).toBe(1);
+    expect(state.serviceCells[plant]).toBe(0);
     expect(state.serviceBuildings).toHaveLength(0);
     expect(state.serviceVersion).toBeGreaterThan(before);
     expect(state.events.some((event) => event.kind === "SERVICE_REMOVED")).toBe(true);
@@ -175,25 +182,26 @@ describe("refreshInfrastructure (M5 şebeke)", () => {
   it("kuyruk → uygulama: SERVICE_BUILT; tekrar yerleşim occupied ret; yıkım 2. yerleşimi açar", () => {
     const state = createSimState(10);
     roadRow(state, 10);
+    const plant = cellAt(state, 2, 1);
     applyCommands(state, [
-      { id: "p1", tick: 0, type: "BUILD_SERVICE", payload: { cells: [18], kind: SERVICE_PLANT } }
+      { id: "p1", tick: 0, type: "BUILD_SERVICE", payload: { cells: [plant], kind: SERVICE_PLANT } }
     ]);
     stepSim(state, 1);
-    expect(state.serviceCells[18]).toBe(SERVICE_PLANT);
+    expect(state.serviceCells[plant]).toBe(SERVICE_PLANT);
     expect(state.events.some((event) => event.kind === "SERVICE_BUILT")).toBe(true);
     applyCommands(state, [
-      { id: "p2", tick: 1, type: "BUILD_SERVICE", payload: { cells: [18], kind: SERVICE_POLICE } }
+      { id: "p2", tick: 1, type: "BUILD_SERVICE", payload: { cells: [plant], kind: SERVICE_POLICE } }
     ]);
     stepSim(state, 2);
-    expect(state.serviceCells[18]).toBe(SERVICE_PLANT);
+    expect(state.serviceCells[plant]).toBe(SERVICE_PLANT);
     expect(state.events.some((event) => event.detail.includes("occupied"))).toBe(true);
     // yıkım → hücre boş → yeni hizmet kurulabilir
-    applyCommands(state, [{ id: "b1", tick: 2, type: "BULLDOZE", payload: { cells: [18] } }]);
+    applyCommands(state, [{ id: "b1", tick: 2, type: "BULLDOZE", payload: { cells: [plant] } }]);
     applyCommands(state, [
-      { id: "p3", tick: 3, type: "BUILD_SERVICE", payload: { cells: [18], kind: SERVICE_POLICE } }
+      { id: "p3", tick: 3, type: "BUILD_SERVICE", payload: { cells: [plant], kind: SERVICE_POLICE } }
     ]);
     stepSim(state, 4);
-    expect(state.serviceCells[18]).toBe(SERVICE_POLICE);
+    expect(state.serviceCells[plant]).toBe(SERVICE_POLICE);
   });
 
   it("yol hücresine ve zon hücresine hizmet kurulamaz", () => {
@@ -213,9 +221,14 @@ describe("refreshInfrastructure (M5 şebeke)", () => {
     const state = createSimState(12);
     gridScenario(state);
     addOfficeGrid(state, 100); // id 120 kesintili (63 > 60)
+    for (let index = 0; index < 2; index++) state.households.push({ id: state.nextHouseholdId++, buildingId: 100, birthDay: 0, lifeDays: 99999, deathBand: 0 });
+    state.buildings.filter((building) => building.kind === ZONE_O).slice(0, 15).forEach((building) => {
+      for (let index = 0; index < 4; index++) state.households.push({ id: state.nextHouseholdId++, buildingId: building.id, birthDay: 0, lifeDays: 99999, deathBand: 0 });
+    });
+    // Hizmet kapısı testi talep modelinden bağımsız tutulur.
     expect(applyBuildService(state, [0], SERVICE_PLANT).rejection).toBeNull();
     refreshInfrastructure(state);
-    growthDay(state, 5);
+    growthDay(state, 5, { demand: { O: 60 } });
     const byId = new Map(state.buildings.map((building) => [building.id, building]));
     expect(byId.get(100)?.occupancy).toBe(1);
     expect(byId.get(120)?.occupancy).toBe(0);
@@ -224,18 +237,20 @@ describe("refreshInfrastructure (M5 şebeke)", () => {
   it("round-trip: hizmet + şebeke kanonikten geri birebir yüklenir", () => {
     const state = createSimState(13);
     roadRow(state, 10);
+    const plant = cellAt(state, 2, 1);
+    const depot = cellAt(state, 1, 1);
     applyCommands(state, [
-      { id: "s1", tick: 0, type: "BUILD_SERVICE", payload: { cells: [18], kind: SERVICE_PLANT } },
-      { id: "s2", tick: 0, type: "BUILD_SERVICE", payload: { cells: [17], kind: SERVICE_GARBAGE } }
+      { id: "s1", tick: 0, type: "BUILD_SERVICE", payload: { cells: [plant], kind: SERVICE_PLANT } },
+      { id: "s2", tick: 0, type: "BUILD_SERVICE", payload: { cells: [depot], kind: SERVICE_GARBAGE } }
     ]);
     stepSim(state, 2);
     const before = hashState(state);
     const restored = deserializeState(canonicalSerialize(state));
     expect(hashState(restored)).toBe(before);
     expect(restored.serviceBuildings).toHaveLength(2);
-    expect(restored.serviceCells[18]).toBe(SERVICE_PLANT);
-    expect(restored.serviceCells[17]).toBe(SERVICE_GARBAGE);
-    expect(restored.power[18]).toBe(1);
+    expect(restored.serviceCells[plant]).toBe(SERVICE_PLANT);
+    expect(restored.serviceCells[depot]).toBe(SERVICE_GARBAGE);
+    expect(restored.power[plant]).toBe(1);
     expect(restored.garbageBuffer).toBe(state.garbageBuffer);
   });
 });

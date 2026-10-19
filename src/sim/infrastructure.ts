@@ -172,7 +172,7 @@ export function refreshInfrastructure(state: SimState): void {
   ).length;
   state.power.fill(0);
   state.water.fill(0);
-  if (plantCount === 0 && pumpCount === 0) return; // D-023: kısıt yok
+  if (plantCount === 0 && pumpCount === 0) return; // D-023: üretici yoksa kısıt yok
 
   if (plantCount > 0) {
     for (const service of state.serviceBuildings) {

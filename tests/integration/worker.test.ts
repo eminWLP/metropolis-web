@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { handleMessage } from "../../src/worker/simWorker";
 import type { Snapshot } from "../../src/sim/serialize";
+import { COMMAND_SET_SPEED } from "../../src/sim-api/commands";
+import { MAP_TILES } from "../../src/sim-api/config";
 
 interface CapturedMessage {
   readonly message: Snapshot;
@@ -36,8 +38,8 @@ describe("sim worker mesaj akışı", () => {
     expect(snap.tick).toBe(0);
     expect(snap.hash).toHaveLength(16);
     expect(snap.bytes.byteLength).toBeGreaterThan(0);
-    expect(snap.tiles).toBe(16);
-    expect(snap.roads.length).toBe(16 * 16);
+    expect(snap.tiles).toBe(MAP_TILES);
+    expect(snap.roads.length).toBe(MAP_TILES * MAP_TILES);
   });
 
   it("ENQUEUE kuyruğa alır; STEP_N tick ilerletir ve buffer transfer edilir (D-011)", () => {
@@ -114,5 +116,34 @@ describe("sim worker mesaj akışı", () => {
     expect(snap.tick).toBe(0);
     const seedInState = JSON.parse(snap.json) as { seed: number };
     expect(seedInState.seed).toBe(4);
+  });
+
+  it("kaydet-yükle sonrası devam hash'i kesintisiz simle aynıdır", () => {
+    const uninterrupted = capture();
+    handleMessage({ kind: "INIT", id: "full-init", seed: 42 }, uninterrupted.post);
+    handleMessage({ kind: "ENQUEUE", id: "full-pause", commands: [
+      { id: "speed-0", tick: 0, type: COMMAND_SET_SPEED, payload: { speed: 0 } }
+    ] }, uninterrupted.post);
+    handleMessage({ kind: "STEP_N", id: "full-day", ticks: 900 }, uninterrupted.post);
+    handleMessage({ kind: "ENQUEUE", id: "full-resume", commands: [
+      { id: "speed-1", tick: 900, type: COMMAND_SET_SPEED, payload: { speed: 1 } }
+    ] }, uninterrupted.post);
+    handleMessage({ kind: "STEP_N", id: "full-continue", ticks: 100 }, uninterrupted.post);
+    const expected = uninterrupted.inbox.at(-1)!.message;
+
+    const restored = capture();
+    handleMessage({ kind: "INIT", id: "save-init", seed: 42 }, restored.post);
+    handleMessage({ kind: "ENQUEUE", id: "save-pause", commands: [
+      { id: "speed-0", tick: 0, type: COMMAND_SET_SPEED, payload: { speed: 0 } }
+    ] }, restored.post);
+    handleMessage({ kind: "STEP_N", id: "save-day", ticks: 900 }, restored.post);
+    const saved = restored.inbox.at(-1)!.message;
+    handleMessage({ kind: "SYNC", id: "load", state: saved.json }, restored.post);
+    handleMessage({ kind: "ENQUEUE", id: "load-resume", commands: [
+      { id: "speed-1", tick: 900, type: COMMAND_SET_SPEED, payload: { speed: 1 } }
+    ] }, restored.post);
+    handleMessage({ kind: "STEP_N", id: "load-continue", ticks: 100 }, restored.post);
+
+    expect(restored.inbox.at(-1)!.message.hash).toBe(expected.hash);
   });
 });

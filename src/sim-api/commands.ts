@@ -137,13 +137,15 @@ export interface Command {
   readonly payload: CommandPayload;
 }
 
-/** Bilinen tüm kodlar: komut reddi + politika retleri (no_road_access M4). */
+/** Bilinen tüm kodlar: komut reddi + politika retleri (no_road_access M4,
+ *  no_funds M6 bütçe limiti — SYSTEM_SPEC §10 borçlanma sınırı). */
 export type RejectionCode =
   | "bad_shape"
   | "unknown_command"
   | "bad_payload"
   | "no_road_access"
-  | "occupied";
+  | "occupied"
+  | "no_funds";
 
 export interface CommandRejection {
   readonly commandId: string;

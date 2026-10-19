@@ -146,8 +146,10 @@ describe("M4 bina yaşam döngüsü", () => {
       readyDay: 0,
       stressDays: 0
     });
+    for (let id = 1; id <= 4; id++) state.households.push({ id, buildingId: 1, birthDay: 0, lifeDays: 9999, deathBand: 0 });
+    state.nextHouseholdId = 5;
     // RD kapasitesi seviye 1'de 4; 4 * 5 >= 4 * 5 → eşik; R talep 60 >= 50.
-    growthDay(state, 10, {});
+    growthDay(state, 10, { demand: { R: 60 } });
     expect(state.buildings[0]!.level).toBe(2);
     expect(state.buildings[0]!.state).toBe(0);
     expect(state.buildings[0]!.readyDay).toBeGreaterThan(10); // 2..5 gün aralığında

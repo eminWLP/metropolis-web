@@ -1,19 +1,21 @@
 import { fnv1a64Text } from "../core/hash";
 import type { CommandRejection } from "../sim-api/commands";
-import { MAP_TILES, type SpeedSetting } from "../sim-api/config";
+import type { SpeedSetting } from "../sim-api/config";
+import type { CityExplain, CityStats } from "../sim-api/explain";
 import { refreshInfrastructure } from "./infrastructure";
 import { calendarOf } from "./state";
-import type { Building, ServiceBuilding, SimState } from "./state";
+import type { SimState } from "./state";
+import { bytesToBase64 } from "./base64";
+export { base64ToBytes, bytesToBase64 } from "./base64";
+import { cityProfile } from "./city";
+import { computeDemand } from "./demand";
+import { computeHappiness } from "./happiness";
 
 /**
  * Kanonik serileştirme + hash + snapshot (SYSTEM_SPEC §2.4, §14).
  * Anahtar sırası sabit nesne-literal sırasıyla korunur; türetilmiş alanlar
- * (calendar, sürüm sayaçları) hash'e girmez. Yol (M3) ve zon (M4) tabloları
- * kanonik formda base64 metindir (Uint8Array JSON'da deterministik değildir);
- * binalar M4'te sabit alan sıralı sayı demetleridir. M5: hizmet haritası +
- * binaları + çöp tamponu kanonikte; türetilmiş şebeke haritaları (power/water)
- * da hash'e girer (§8 "yerel ağlar hash'e girer") — deserialize bunları
- * yeniden hesaplar ve birebir tutarlılık round-trip testiyle sınanır.
+ * (calendar, sürüm sayaçları) hash'e girmez. M6: haneler + kasa + mutluluk +
+ * son bütçe kanonikte; `explain`/`stats` snapshot'tadır ve hash'e girmez.
  * Snapshot'ta aktarılabilir ArrayBuffer kullanılır (D-011).
  */
 
@@ -50,79 +52,21 @@ export interface Snapshot {
   readonly garbageBuffer: number;
   /** Hizmet katmanı sürüm sayacı: hash'e girmez (M5). */
   readonly serviceVersion: number;
+  /** Kasa (M6, §10/D-009) ve mutluluk (M6, §9) — kanonik alanların kopyası. */
+  readonly money: number;
+  readonly happiness: number;
+  readonly currentHappiness: number;
+  /** Türetilmiş toplulaştırma + açıklama paketi (M6): hash'e girmez. */
+  readonly stats: CityStats;
+  readonly explain: CityExplain;
   readonly rejections: CommandRejection[];
   /** Yalnız STEP_N yanıtlarında taşınır; hash'e girmez (tanısal alan). */
   readonly simStepMs?: number;
 }
 
-const B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-const B64_REVERSE: Int8Array = (() => {
-  const table = new Int8Array(128).fill(-1);
-  for (let i = 0; i < B64_ALPHABET.length; i++) {
-    table[B64_ALPHABET.charCodeAt(i)] = i;
-  }
-  return table;
-})();
-
-/** Kanonik base64: tablolu codec, pad yalnız sonda; btoa'ya güvenmez. */
-export function bytesToBase64(bytes: Uint8Array): string {
-  let text = "";
-  const fullTriples = bytes.length - (bytes.length % 3);
-  for (let i = 0; i < fullTriples; i += 3) {
-    const triple = (bytes[i]! << 16) | (bytes[i + 1]! << 8) | bytes[i + 2]!;
-    text +=
-      B64_ALPHABET.charAt((triple >>> 18) & 63) +
-      B64_ALPHABET.charAt((triple >>> 12) & 63) +
-      B64_ALPHABET.charAt((triple >>> 6) & 63) +
-      B64_ALPHABET.charAt(triple & 63);
-  }
-  const rest = bytes.length - fullTriples;
-  if (rest === 1) {
-    const triple = bytes[fullTriples]! << 16;
-    text += B64_ALPHABET.charAt((triple >>> 18) & 63) + B64_ALPHABET.charAt((triple >>> 12) & 63) + "==";
-  } else if (rest === 2) {
-    const triple = (bytes[fullTriples]! << 16) | (bytes[fullTriples + 1]! << 8);
-    text +=
-      B64_ALPHABET.charAt((triple >>> 18) & 63) +
-      B64_ALPHABET.charAt((triple >>> 12) & 63) +
-      B64_ALPHABET.charAt((triple >>> 6) & 63) +
-      "=";
-  }
-  return text;
-}
-
-function b64Sextet(code: number): number {
-  return code < 128 ? B64_REVERSE[code]! : -1;
-}
-
-/** Katı base64: 4'ün katı uzunluk, dolgu yalnız sonda, geçersiz karakter reddi. */
-export function base64ToBytes(text: string): Uint8Array {
-  if (text.length % 4 !== 0) {
-    throw new Error(`base64 uzunluğu 4'ün katı olmalı: ${text.length}`);
-  }
-  const padCount = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
-  const bytes = new Uint8Array((text.length / 4) * 3 - padCount);
-  let write = 0;
-  for (let i = 0; i < text.length; i += 4) {
-    const isLastQuad = i + 4 === text.length;
-    const c0 = b64Sextet(text.charCodeAt(i));
-    const c1 = b64Sextet(text.charCodeAt(i + 1));
-    const c2 = b64Sextet(text.charCodeAt(i + 2));
-    const c3 = b64Sextet(text.charCodeAt(i + 3));
-    if (c0 < 0 || c1 < 0 || (!isLastQuad && (c2 < 0 || c3 < 0))) {
-      throw new Error(`base64 geçersiz karakter: ${text.slice(i, i + 4)}`);
-    }
-    const triple =
-      ((c0 & 63) << 18) | ((c1 & 63) << 12) | ((c2 < 0 ? 0 : c2) << 6) | (c3 < 0 ? 0 : c3);
-    if (write < bytes.length) bytes[write++] = (triple >>> 16) & 255;
-    if (write < bytes.length) bytes[write++] = (triple >>> 8) & 255;
-    if (write < bytes.length) bytes[write++] = triple & 255;
-  }
-  return bytes;
-}
-
 export function canonicalSerialize(state: SimState): string {
+  const householdCounts = new Map<number, number>();
+  for (const household of state.households) householdCounts.set(household.buildingId, (householdCounts.get(household.buildingId) ?? 0) + 1);
   return JSON.stringify({
     seed: state.seed,
     tick: state.tick,
@@ -148,11 +92,19 @@ export function canonicalSerialize(state: SimState): string {
       building.kind,
       building.level,
       building.state,
-      building.occupancy,
+      householdCounts.has(building.id) ? householdCounts.get(building.id) : building.occupancy,
       building.readyDay,
       building.stressDays
     ]),
     nextBuildingId: state.nextBuildingId,
+    households: state.households.map((household) => [
+      household.id, household.buildingId, household.birthDay, household.lifeDays, household.deathBand
+    ]),
+    nextHouseholdId: state.nextHouseholdId,
+    money: state.money,
+    happiness: state.happiness,
+    storedHappiness: state.happiness,
+    budget: { ...state.lastBudget },
     pending: state.pending,
     events: state.events
   });
@@ -169,6 +121,36 @@ export function snapshotOf(state: SimState, id: string, rejections: CommandRejec
   const json = canonicalSerialize(state);
   const bytes = new TextEncoder().encode(json);
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  // Türetilmiş açıklama paketi (§5/§9/§10): tek profil iki puanlayıcı okur.
+  const profile = cityProfile(state);
+  const demand = computeDemand(state, profile);
+  const happiness = computeHappiness(state, profile);
+  const stats: CityStats = {
+    population: profile.population,
+    households: profile.households,
+    jobsTotal: profile.jobsTotal,
+    jobsFilled: profile.jobsFilled,
+    workforce: profile.workforce
+  };
+  const explain: CityExplain = {
+    demand: demand.explain,
+    happiness: happiness.factors,
+    happinessScore: happiness.score,
+    budget: { ...state.lastBudget },
+    housing: {
+      capacity: profile.housingCapacity,
+      occupied: profile.housingOccupied,
+      free: profile.housingFree
+    },
+    utilities: { power: profile.powerShare, water: profile.waterShare },
+    services: {
+      police: profile.covers.police,
+      health: profile.covers.health,
+      fire: profile.covers.fire,
+      education: profile.covers.education,
+      park: profile.covers.park
+    }
+  };
   return {
     id,
     tick: cal.tick,
@@ -190,100 +172,13 @@ export function snapshotOf(state: SimState, id: string, rejections: CommandRejec
     water: state.water.slice(),
     serviceVersion: state.serviceVersion,
     garbageBuffer: state.garbageBuffer,
+    money: state.money,
+    happiness: state.happiness,
+    currentHappiness: happiness.score,
+    stats,
+    explain,
     rejections
   };
 }
 
-export function deserializeState(json: string): SimState {
-  const parsed = JSON.parse(json) as {
-    seed: number;
-    tick: number;
-    speed: 0 | 1 | 2 | 3;
-    applied: number;
-    rng?: number[];
-    tiles?: number;
-    roads?: string;
-    zones?: string;
-    serviceCells?: string;
-    serviceBuildings?: number[][];
-    nextServiceId?: number;
-    garbageBuffer?: number;
-    power?: string;
-    water?: string;
-    buildings?: number[][];
-    nextBuildingId?: number;
-    pending: [];
-    events: [];
-  };
-  // Anahtar sırası canonicalSerialize ile aynı olmalı (hash tutarlılığı).
-  // tiles/roads M3'ten beri, zones/buildings M4'ten beri, hizmet/altyapı M5'ten
-  // beri serileştirmenin parçası; eski kayıtlarda yoksa varsayılan harita ve
-  // boş diziler kullanılır (yeni kayıtla düzelir — eski kayıt uyumu sınanmıştır).
-  const tiles =
-    typeof parsed.tiles === "number" && Number.isInteger(parsed.tiles) && parsed.tiles > 0
-      ? parsed.tiles
-      : MAP_TILES;
-  const buildings: Building[] = [];
-  if (Array.isArray(parsed.buildings)) {
-    for (const row of parsed.buildings) {
-      buildings.push({
-        id: row[0] ?? 0,
-        cell: row[1] ?? 0,
-        kind: (row[2] ?? 1) as unknown as Building["kind"],
-        level: row[3] ?? 1,
-        state: (row[4] ?? 0) as unknown as Building["state"],
-        occupancy: row[5] ?? 0,
-        readyDay: row[6] ?? 0,
-        stressDays: row[7] ?? 0
-      });
-    }
-  }
-  const serviceBuildings: ServiceBuilding[] = [];
-  if (Array.isArray(parsed.serviceBuildings)) {
-    for (const row of parsed.serviceBuildings) {
-      serviceBuildings.push({
-        id: row[0] ?? 0,
-        cell: row[1] ?? 0,
-        kind: (row[2] ?? 1) as unknown as ServiceBuilding["kind"]
-      });
-    }
-  }
-  const state: SimState = {
-    seed: parsed.seed,
-    tiles,
-    tick: parsed.tick,
-    speed: parsed.speed,
-    rng: [
-      parsed.rng?.[0] ?? 0,
-      parsed.rng?.[1] ?? 0,
-      parsed.rng?.[2] ?? 0,
-      parsed.rng?.[3] ?? 0
-    ],
-    roads: base64ToBytes(typeof parsed.roads === "string" ? parsed.roads : ""),
-    zones: base64ToBytes(typeof parsed.zones === "string" ? parsed.zones : ""),
-    buildings,
-    nextBuildingId: typeof parsed.nextBuildingId === "number" ? parsed.nextBuildingId : 1,
-    serviceCells:
-      typeof parsed.serviceCells === "string"
-        ? base64ToBytes(parsed.serviceCells)
-        : new Uint8Array(tiles * tiles),
-    serviceBuildings,
-    nextServiceId: typeof parsed.nextServiceId === "number" ? parsed.nextServiceId : 1,
-    garbageBuffer: typeof parsed.garbageBuffer === "number" ? parsed.garbageBuffer : 0,
-    power: new Uint8Array(tiles * tiles),
-    water: new Uint8Array(tiles * tiles),
-    // Sayaçlar serileştirmenin parçası değildir; yüklemede 0'dan başlar (render
-    // -1 başlangıcıyla ilk derlemeyi yine yapar, sürüm çakışması söz konusu değil).
-    roadsVersion: 0,
-    zonesVersion: 0,
-    buildingsVersion: 0,
-    serviceVersion: 0,
-    pending: parsed.pending,
-    applied: parsed.applied,
-    events: parsed.events
-  };
-  // Türetilmiş şebekeler yeniden hesaplanır; kanonik formdaki power/water ile
-  // birebir aynı çıkmalıdır (round-trip testi bu iddiayı sınar — §8 hash'e girer).
-  refreshInfrastructure(state);
-  return state;
-}
+export { deserializeState } from "./stateCodec";

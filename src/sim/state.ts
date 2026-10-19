@@ -8,10 +8,12 @@ import { type Command, type ServiceKind, type ZoneKind } from "../sim-api/comman
 import {
   DAYS_PER_PERIOD,
   MAP_TILES,
+  START_MONEY,
   TICKS_PER_DAY,
   TICKS_PER_HOUR,
   type SpeedSetting
 } from "../sim-api/config";
+import { type BudgetBreakdown } from "../sim-api/explain";
 import { type RngState, seedRng } from "../core/prng";
 
 export type SimEventKind =
@@ -27,6 +29,8 @@ export type SimEventKind =
   | "BUILDING_ABANDONED"
   | "SERVICE_BUILT"
   | "SERVICE_REMOVED"
+  | "HOUSEHOLD_MOVED_IN"
+  | "HOUSEHOLD_DEATH"
   | "COMMAND_REJECTED";
 
 /** Bina durum kodlaması: 0 inşaat/yükseltme, 1 etkin, 2 terk (serialize uyumlu). */
@@ -64,6 +68,19 @@ export interface ServiceBuilding {
   readonly kind: ServiceKind;
 }
 
+/**
+ * Hane (M6, SYSTEM_SPEC §9, D-008): her dolu doluluk slotu bir hane
+ * satırına karşılıktır. Demet sırası serialize.ts ile birebir:
+ * [id, buildingId, birthDay, lifeDays, deathBand]; ölüm günü = doğum + ömür.
+ */
+export interface Household {
+  readonly id: number;
+  readonly buildingId: number;
+  readonly birthDay: number;
+  readonly lifeDays: number;
+  readonly deathBand: number;
+}
+
 export interface SimState {
   readonly seed: number;
   /** Harita kenarı (hücre sayısı tiles * tiles); kayıt şemasının parçasıdır. */
@@ -97,6 +114,15 @@ export interface SimState {
    *  lokal ağlar hash'e girer; deterministik recompute şart). */
   readonly power: Uint8Array;
   readonly water: Uint8Array;
+  /** Haneler (M6, §9/D-008): id artan sıra; doluluk invariayı growth/ölüm korur. */
+  households: Household[];
+  nextHouseholdId: number;
+  /** Kasa (M6, §10/D-009): tamsayı bakiye; borç limitı economy.ts'te denenir. */
+  money: number;
+  /** Mutluluk (M6, §9): günlük taze kanonik tamsayı, fiilen [26,88]. */
+  happiness: number;
+  /** Son dönem bütçe dökümü (M6, §10/D-009): explain kaynağı; kanonik. */
+  lastBudget: BudgetBreakdown;
   pending: Command[];
   applied: number;
   events: SimEvent[];
@@ -133,6 +159,21 @@ export function createSimState(seed: number, tiles: number = MAP_TILES): SimStat
     garbageBuffer: 0,
     power: new Uint8Array(tiles * tiles),
     water: new Uint8Array(tiles * tiles),
+    households: [],
+    nextHouseholdId: 1,
+    money: START_MONEY,
+    happiness: 50,
+    lastBudget: {
+      period: 0,
+      taxR: 0,
+      taxCd: 0,
+      taxCy: 0,
+      taxI: 0,
+      taxO: 0,
+      upkeep: 0,
+      loanInterest: 0,
+      net: 0
+    },
     pending: [],
     applied: 0,
     events: []

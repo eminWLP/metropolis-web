@@ -11,7 +11,7 @@ export type SimSnapshot = Snapshot;
 
 export class SimClient {
   private readonly worker: Worker;
-  private readonly pending = new Map<string, (snapshot: SimSnapshot) => void>();
+  private readonly pending = new Map<string, { resolve: (snapshot: SimSnapshot) => void; reject: (error: Error) => void }>();
   private seq = 0;
 
   constructor() {
@@ -21,13 +21,23 @@ export class SimClient {
       const waiter = this.pending.get(snapshot.id);
       if (waiter !== undefined) {
         this.pending.delete(snapshot.id);
-        waiter(snapshot);
+        waiter.resolve(snapshot);
       }
+    };
+    this.worker.onerror = (event) => {
+      event.preventDefault();
+      const error = new Error(event.message || "Sim işçisi hata verdi");
+      for (const waiter of this.pending.values()) waiter.reject(error);
+      this.pending.clear();
     };
   }
 
   init(seed: number): Promise<SimSnapshot> {
     return this.request({ kind: "INIT", id: this.nextId(), seed });
+  }
+
+  sync(state: string): Promise<SimSnapshot> {
+    return this.request({ kind: "SYNC", id: this.nextId(), state });
   }
 
   enqueue(commands: unknown[]): Promise<SimSnapshot> {
@@ -48,9 +58,13 @@ export class SimClient {
   }
 
   private request(request: WorkerRequest): Promise<SimSnapshot> {
-    return new Promise((resolve) => {
-      this.pending.set(request.id, resolve);
-      this.worker.postMessage(request);
+    return new Promise((resolve, reject) => {
+      this.pending.set(request.id, { resolve, reject });
+      try { this.worker.postMessage(request); }
+      catch (error) {
+        this.pending.delete(request.id);
+        reject(error instanceof Error ? error : new Error("Sim isteği gönderilemedi"));
+      }
     });
   }
 }
