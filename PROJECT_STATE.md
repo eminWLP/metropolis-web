@@ -244,6 +244,14 @@ Sahip: *"şu an proje senin… her adımını düşünerek planla; %100 emin olm
 - Kayıt paneli: yuva seçimi (boş/bozuk/saat/önceki-sürüm etiketli, `listCitySaves`), "Yuvadan yükle" → geçici worker hydrate → otomatik yuvaya yazım → sayfa yenileme (içe aktarma ile aynı kanıtlanmış yol; başarısızlıkta kayda dokunulmaz), "Şimdi kaydet" seçili yuvaya yazar.
 - **GERÇEK SONUÇ:** typecheck exit 0 · lint exit 0 (101 modül/226 bağımlılık, 0 ihlal) · test **190/190 GEÇTİ** (27 dosya; `--maxWorkers=1`) · E2E **17/17 GEÇTİ** (yeni yuva turu: ayrı anahtarlar + bükülmüş autosave + yuvadan geri yükleme) · build başarılı (619.49 kB JS / gzip 162.97 kB) · IP_CHECK_OK. Altın-seed hash'i değişmedi (sim'e dokunulmadı).
 
+## 30. Güncelleme (2026-10-19) — Faz 1 Adım 2: info paleti, CVD ve kontrast denetimi (FR-INFO-002)
+
+- **Kapsam düzeltmesi (tek satır):** "hizmet kapsama/kirlilik" view'ları M7 değil — DESIGN_LANGUAGE §6.12 ve D-015 gereği 12 view'lik listenin ilk üçü (elektrik/su/arazi değeri) dikey dilimdedir, gerisi MVP genişlemesi; plan Adım 2'si buna göre palet+kontrast olarak uygulandı ve planda düzeltildi.
+- `src/render/infoPalette.ts` eklendi: renkler tek kaynak (legend + overlay paylaşır; iki dosyadaki kopya sabitler kaldırıldı), WCAG kontrast matematiği, Machado (2009/2010) dichromasi matrisleri (şiddet 1.0, doğrusal RGB — sayılar colour-science/colour `machado2010.py` kaynaklı, kod yorumunda künyeli). Legend sınırları (WCAG 1.4.11) eklendi; panel/düğme renkleri paletten türetiliyor.
+- **Ölçüm (test yorumlarına işlendi):** metin kontrastı asgari 10,08 (eşik 4,5) · legend ayırt edilebilirliği asgari 3,25 (eşik 3,0; sınır/zemin 9,14) · CVD ikili renkler: asgari RGB mesafesi 85,2 ve tritanopide ΔL 0,085 (kural: ≥40 mesafe VEYA ≥0,05 ΔL) · rampa komşu adım asgari 37,2 (eşik 30) ve üç benzetimde monoton parlaklık.
+- **GERÇEK SONUÇ:** typecheck exit 0 · lint exit 0 (102 modül/228 bağımlılık, 0 ihlal) · test **200/200 GEÇTİ** (28 dosya) · E2E **17/17 GEÇTİ** · build başarılı (619.89 kB JS / gzip 163.14 kB) · IP_CHECK_OK. Altın-seed hash'i değişmedi.
+- **Açık kalan (Faz 1 Adım 4):** klavye/dar ekran/reduced-motion erişilebilirlik denetimi; kalan dokuz info view D-015 genişlemesi (Faz 6).
+
 ## 11. Devir notu (bir sonraki ajan için)
 
 Sohbet geçmişine ihtiyaç yoktur. Okuma sırası: proje-yerel `AGENTS.md` (yazılınca) → bu dosya → `DECISIONS.md` + `ARCHITECTURE.md` → ilgili REQUIREMENTS/SYSTEM_SPEC bölümleri. **Hiçbir iddiayı eğitim verisinden doğrulamadan koda girme** ([?]/[T] konvansiyonu). Çalıştırılmamış hiçbir testi "geçti" diye raporlama. Bu dosyayı oturum sonunda güncelle.

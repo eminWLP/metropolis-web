@@ -121,7 +121,7 @@ Her bölge talebi 0..100 aralığındadır; formül: `D = clamp(Σ w_i · f_i, 0
 
 - Her info view alanı hücre-graf alan değeridir; `power`/`water` şu an snapshot'a her zaman girer (M5 sözleşmesi), yalnız seçili görünüm zemine çizilir. Harita geometrisi türetilmiştir, sim/hash dışında kalır. Aktif-alan-only aktarım sonraki optimizasyondur.
 - MVP 3 view: Elektrik, Su, Arazi Değeri. Üçü de hücre katmanı ve legend ile uygulanmıştır. Arazi Değeri D-028'deki özgün, yalnızca görsel 25–100 tahminidir; sim ekonomisine, state'e veya hash'e etki etmez. Tam 12 view listesi ilk MVP genişlemesi (D-015; DESIGN_LANGUAGE §6.12).
-- Legend zorunludur. Renk körlüğü paleti ve kontrast denetimi doğrulaması açıktır (DESIGN_LANGUAGE §7).
+- Legend zorunludur. Renk körlüğü paleti ve kontrast denetimi **kapatıldı (2026-10-19)**: renkler `render/infoPalette.ts` tek kaynaktır; metin ≥4,5:1, legend sınır zinciri ≥3:1 ve üç dichromasi benzetimi `tests/unit/infoPalette.test.ts` ile ölçülür (DESIGN_LANGUAGE §7).
 
 ## §13 Gelişim / milestone (FR-PROG-001/002; M7)
 
@@ -130,11 +130,11 @@ Her bölge talebi 0..100 aralığındadır; formül: `D = clamp(Σ w_i · f_i, 0
 
 ## §14 Kayıt ve yükleme (FR-SAVE-001/002/003; M7)
 
-- Hedef biçim: `{ schemaVersion, seed, tick, rngState, config, world }` + ikili bloklar; sıkıştırma yerel API `CompressionStream` (bağımlılıksız). **Mevcut prototip:** canonical JSON + `{ format, version, state }` dosya zarfı ve IndexedDB tek otomatik kayıt yuvası.
+- Hedef biçim: `{ schemaVersion, seed, tick, rngState, config, world }` + ikili bloklar; sıkıştırma yerel API `CompressionStream` (bağımlılıksız). **Mevcut prototip:** canonical JSON + `{ format, version, state, savedAt }` dosya zarfı (zarf sürüm 2, okuma matrisi v1→v2) ve IndexedDB çoklu kayıt yuvası (`autosave` + `slot-1..3`; Faz 1 Adım 1).
 - Yükleme hedef akışı: boyut sınırı → şema doğrulaması → migrasyon → durum hash kontrolü → worker'a yükleme (SECURITY §2). **Mevcut akış:** dosya önce geçici worker hydrate doğrulamasından geçer, sonra IndexedDB transaction'ıyla değiştirilir; bozuk autosave temizlenip yeni şehir açılır.
 - `world`: SoA diziler + kimlik sayaçları; türetilmiş önbellekler ve hash değerleri kayıt **ötipuller**.
 - Kayıt boyutu hedefi ≤5 MB @50k; sıkıştırılmış ve açılmış boyut üst sınırları M7'de ölçülür (config).
-- **Mevcut:** yeni oyun günü başına otomatik kayıt + elle kaydet, JSON içe/dışa aktarım (tek yuva). Zaman aralığı/periodik save toast'ı, yuvalar ve tam state migration henüz yok.
+- **Mevcut:** yeni oyun günü başına otomatik kayıt + elle kaydet/yükle, JSON içe/dışa aktarım ve **çoklu yuva** (`autosave` + `slot-1..3`; Faz 1 Adım 1). Zaman aralığı/periodik save toast'ı ve tam sim state migration (`schemaVersion` tablosu) henüz yok.
 
 ## §15 Kritik kenar durumları
 

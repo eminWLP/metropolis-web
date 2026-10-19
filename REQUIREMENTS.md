@@ -56,8 +56,8 @@ Durum: **v0.1** · Bu belge ajanca yazıldı (sahip yetkisi: `PROJECT_STATE.md` 
 | FR-ECO-002 | Bütçe/vergi/kredi | M | P2 | M6 | Sübvansiyonsuz döküm (D-009) |
 | FR-ECO-003 | Üretim zinciri + ticaret | C | P5 | Ekonomi fazı | Ürün erişim ağırlığı config'e girer (T5 sonrası) |
 | FR-ECO-004 | Politikalar | S | P4 | MVP genişlemesi | 3 politika (DESIGN_LANGUAGE §6.8; T6) |
-| FR-INFO-001 | Info view altyapı + 3 view | M | P3 | M7 | Elektrik/Su/Arazi Değeri katmanı uygulanmış; M7'nin kalan kapsamı açık |
-| FR-INFO-002 | Isı haritası + legend | M | P3 | M7 | Üç katmanda renk legend'i var; erişilebilir palet denetimi açık |
+| FR-INFO-001 | Info view altyapı + 3 view | M | P3 | M7 | Elektrik/Su/Arazi Değeri katmanı uygulanmış; palet/kontrast denetimi de tamam (2026-10-19); kalan view'lar D-015 genişlemesi |
+| FR-INFO-002 | Isı haritası + legend | M | P3 | M7 | Üç katmanda renk legend'i var; erişilebilir palet + kontrast denetimi testli (2026-10-19, `infoPalette.test.ts`) |
 | FR-INFO-003 | 12 info view | S | P3 | MVP genişlemesi | Kalan 9 view; DESIGN_LANGUAGE §6.12 |
 | FR-PROG-001 | 3 milestone + mini ağaç | M | P4 | M7 | Koşullar config + explain |
 | FR-PROG-002 | 8 milestone ağaç | S | P5 | MVP genişlemesi | — |

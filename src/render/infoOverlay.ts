@@ -1,13 +1,10 @@
 import { Group, Mesh, MeshBasicMaterial } from "three";
 import { nodeQuadMesh } from "./roads";
 import type { TerrainData } from "../sim/terrain";
+import { INFO_VIEW_COLORS } from "./infoPalette";
 import { landValueCells, utilityCells, type InfoViewKind } from "./infoViewData";
 
 const OVERLAY_LIFT = 0.095;
-const POWER_SERVED = 0x28c4a8;
-const WATER_SERVED = 0x4b9ff5;
-const UNSERVED = 0xe4545d;
-const LAND_VALUE_COLORS = [0x46327e, 0x365c8d, 0x277f8e, 0x4da36a, 0xb8bd52] as const;
 
 export interface InfoOverlay {
   readonly group: Group;
@@ -32,10 +29,10 @@ export interface InfoOverlayInput {
 /** Türetilmiş info-view mesh'i; sim verisini değiştirmez ve hash'e girmez. */
 export function createInfoOverlay(tiles: number): InfoOverlay {
   const group = new Group();
-  const powerMaterial = createMaterial(POWER_SERVED);
-  const waterMaterial = createMaterial(WATER_SERVED);
-  const unavailableMaterial = createMaterial(UNSERVED);
-  const landMaterials = LAND_VALUE_COLORS.map(createMaterial);
+  const powerMaterial = createMaterial(INFO_VIEW_COLORS.powerServed);
+  const waterMaterial = createMaterial(INFO_VIEW_COLORS.waterServed);
+  const unavailableMaterial = createMaterial(INFO_VIEW_COLORS.unserved);
+  const landMaterials = INFO_VIEW_COLORS.landValue.map(createMaterial);
   let lastKey = "";
   let sourceAvailable = false;
 
@@ -90,6 +87,6 @@ export function createInfoOverlay(tiles: number): InfoOverlay {
   }
 }
 
-function createMaterial(color: number): MeshBasicMaterial {
+function createMaterial(color: string): MeshBasicMaterial {
   return new MeshBasicMaterial({ color, transparent: true, opacity: 0.48, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
 }

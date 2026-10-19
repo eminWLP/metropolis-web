@@ -120,7 +120,7 @@ Elektrik · Su · Arazi Değeri · Kirlilik · Trafik Yoğunluğu · Hizmet Kaps
 
 **Zon hücre derinliği:** çözüldü — hücre 80 m, tek derinlik, alt-parsel yok (SYSTEM_SPEC §3).
 
-**Uygulama durumu (2026-10-19):** Elektrik, su ve arazi değeri bilgi görünümleri hücre katmanı + renk legend'iyle kısmen uygulandı. Arazi değeri D-028'deki özgün görsel puandır. Kalan bilgi görünümleri, renk körlüğü paleti ve tam erişilebilirlik denetimi açıktır.
+**Uygulama durumu (2026-10-19):** Elektrik, su ve arazi değeri bilgi görünümleri hücre katmanı + renk legend'iyle uygulandı. Arazi değeri D-028'deki özgün görsel puandır. **Palet ve kontrast denetimi kapatıldı:** renkler `render/infoPalette.ts`'te tek doğruluk kaynağıdır (legend + overlay paylaşır, legend sınırları eklendi); WCAG kontrast ve Machado (2009) dichromasi benzetimi `tests/unit/infoPalette.test.ts` ile ölçülür (FR-INFO-002). Kalan bilgi görünümleri (12 listenin geri kalanı) D-015 genişleme dalgasındadır; tam erişilebilirlik denetimi (klavye/dar ekran) açıktır.
 
 ## 7. Erişilebilirlik
 

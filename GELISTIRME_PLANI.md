@@ -80,10 +80,14 @@ Sıra (değer/engel ölçütüyle):
    **DURUM (2026-10-19): TAMAM** — `src/persistence/` katmanı, zarf v2 + `ENVELOPE_MIGRATIONS`
    (v1→v2), panelde yuva seçimi + "Yuvadan yükle", drift/allowlist/migrasyon testleri.
    GERÇEK SONUÇ: typecheck 0 · lint 0 (101 modül) · test **190/190** · E2E **17/17** ·
-   build 0 · IP_CHECK_OK. Altın hash değişmedi. (Şu an tek otomatik
-   yuva; `stateCodec.ts` katı hydrate var.)
+   build 0 · IP_CHECK_OK. Altın hash değişmedi.
 2. **Kalan info view'lar** (FR-INFO-002): hizmet kapsama/kirlilik; renk körü palet
    ölçümü + kontrast denetimi (info view'lar şu an renk bağımlı).
+   **DURUM (2026-10-19): TAMAM (kapsam düzeltmesiyle)** — DESIGN_LANGUAGE §6.12/D-015'e göre
+   hizmet kapsama/kirlilik view'ları M7 değil, genişleme dalgası (Faz 6'ya taşındı); M7 kalanı
+   olan **palet + kontrast denetimi** yapıldı: `render/infoPalette.ts` tek renk kaynağı (legend +
+   overlay), WCAG kontrast + Machado CVD benzetimi `infoPalette.test.ts` (10 test) ile ölçülü.
+   GERÇEK SONUÇ: test **200/200**, E2E **17/17**, lint 102 modül, typecheck 0, IP_CHECK_OK.
 3. **Milestones + vatandaş günlüğü** (FR-PROG-001, FR-CIT-002).
 4. **Erişilebilirlik + dar ekran** (FR-UI-005, NFR-ACC): klavye odağı, live region,
    1280×720 kadraj; onboarding akışının dar ekran doğrulaması.

@@ -2,6 +2,19 @@
 
 Biçim: Keep a Changelog tarzı; tarihler yereldir. Sürüm etiketleri ROADMAP kilometre taşlarına bağdır.
 
+## [M7 info view erişilebilirlik — palet ve kontrast denetimi] — 2026-10-19
+
+### Eklendi
+- `src/render/infoPalette.ts`: bilgi görünümü renklerinin tek doğruluk kaynağı (legend `ui/infoViewPanel` + zemin katmanı `render/infoOverlay` paylaşır), WCAG kontrast matematiği ve renk körlüğü benzetimi. Legend sınırları (WCAG 1.4.11) eklendi; panel/düğme renkleri paletten türetiliyor artık.
+- CVD matrisleri: Machado (2009/2010) dichromasi, şiddet 1.0, doğrusal RGB — sayılar colour-science/colour `machado2010.py` (BSD-3) kaynağından doğrulandı.
+- `tests/unit/infoPalette.test.ts` (10 test): metin kontrastı ≥4,5:1 (en kötü kompozit dahil, ölçülen asgari 10,08), legend ayırt edilebilirliği ≥3:1 (aşgari 3,25), üç dichromasi altında ikili renkler (≥40 RGB mesafesi VEYA ≥0,05 ΔL; asgari 85,2 / 0,085) ve arazi değeri rampası (komşu ≥30, monoton parlaklık; asgari 37,2) + palet tasarım kilidi.
+
+### Değişti
+- Renk sabitleri `infoOverlay`/`infoViewPanel` içinden taşındı (iki ayrı kaynak riski kapandı). Kapsam notu: kalan dokuz info view D-015 genişleme dalgasıdır, M7 değildir (GELISTIRME_PLANI Adım 2'de düzeltildi).
+
+### Ölçüm ve doğrulama (GERÇEK SONUÇ)
+- typecheck exit 0; lint 102 modül/228 bağımlılık, 0 ihlal; test **200/200** (28 dosya, `--maxWorkers=1`); E2E **17/17**; build 619.89 kB JS / gzip 163.14 kB; IP_CHECK_OK.
+
 ## [M7 kayıt yuvaları ve zarf sürüm matrisi] — 2026-10-19
 
 ### Eklendi

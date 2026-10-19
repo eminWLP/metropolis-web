@@ -1,3 +1,4 @@
+import { BUTTON_BG, BUTTON_TEXT, INFO_VIEW_COLORS, PANEL_BG, PANEL_TEXT, PANEL_TEXT_MUTED, SWATCH_BORDER, hexToRgb } from "../render/infoPalette";
 import type { InfoViewKind } from "../render/infoViewData";
 
 export interface InfoViewPanel {
@@ -9,7 +10,7 @@ export interface InfoViewPanel {
 export function createInfoViewPanel(parent: HTMLElement, select: (view: InfoViewKind | null) => void): InfoViewPanel {
   const panel = document.createElement("section");
   panel.setAttribute("aria-label", "Bilgi görünümleri");
-  panel.style.cssText = "position:absolute;left:12px;bottom:12px;z-index:24;display:grid;gap:7px;padding:10px 12px;background:rgba(10,14,26,.94);color:#d8e6ff;border:1px solid rgba(140,170,220,.35);border-radius:8px;font:12px/1.4 system-ui";
+  panel.style.cssText = `position:absolute;left:12px;bottom:12px;z-index:24;display:grid;gap:7px;padding:10px 12px;background:rgba(${hexToRgb(PANEL_BG).join(",")},.94);color:${PANEL_TEXT};border:1px solid rgba(140,170,220,.35);border-radius:8px;font:12px/1.4 system-ui`;
   const heading = document.createElement("strong");
   heading.textContent = "Bilgi görünümü";
   const actions = document.createElement("div");
@@ -25,7 +26,7 @@ export function createInfoViewPanel(parent: HTMLElement, select: (view: InfoView
   updateLegend(null);
   const status = document.createElement("p");
   status.setAttribute("role", "status");
-  status.style.cssText = "margin:0;color:#b9c9df";
+  status.style.cssText = `margin:0;color:${PANEL_TEXT_MUTED}`;
   status.textContent = "Bir görünüm seç";
   panel.append(heading, actions, legend, status);
   parent.appendChild(panel);
@@ -52,24 +53,28 @@ export function createInfoViewPanel(parent: HTMLElement, select: (view: InfoView
 
   function updateLegend(view: InfoViewKind | null): void {
     if (view === "landValue") {
-      legend.replaceChildren(
-        legendItem("#46327e", "0–19: çok düşük"),
-        legendItem("#365c8d", "20–39: düşük"),
-        legendItem("#277f8e", "40–59: orta"),
-        legendItem("#4da36a", "60–79: yüksek"),
-        legendItem("#b8bd52", "80–100: çok yüksek")
-      );
+      const bands = ["0–19: çok düşük", "20–39: düşük", "40–59: orta", "60–79: yüksek", "80–100: çok yüksek"];
+      legend.replaceChildren(...INFO_VIEW_COLORS.landValue.map((color, index) => legendItem(color, bands[index]!)));
       return;
     }
     if (view === "power") {
-      legend.replaceChildren(legendItem("#28c4a8", "Bağlı elektrik"), legendItem("#e4545d", "Bağlantı veya kapasite yok"));
+      legend.replaceChildren(
+        legendItem(INFO_VIEW_COLORS.powerServed, "Bağlı elektrik"),
+        legendItem(INFO_VIEW_COLORS.unserved, "Bağlantı veya kapasite yok")
+      );
       return;
     }
     if (view === "water") {
-      legend.replaceChildren(legendItem("#4b9ff5", "Bağlı su"), legendItem("#e4545d", "Bağlantı veya kapasite yok"));
+      legend.replaceChildren(
+        legendItem(INFO_VIEW_COLORS.waterServed, "Bağlı su"),
+        legendItem(INFO_VIEW_COLORS.unserved, "Bağlantı veya kapasite yok")
+      );
       return;
     }
-    legend.replaceChildren(legendItem("#28c4a8", "Elektrik: bağlı"), legendItem("#4b9ff5", "Su: bağlı"));
+    legend.replaceChildren(
+      legendItem(INFO_VIEW_COLORS.powerServed, "Elektrik: bağlı"),
+      legendItem(INFO_VIEW_COLORS.waterServed, "Su: bağlı")
+    );
   }
 }
 
@@ -78,7 +83,7 @@ function button(label: string): HTMLButtonElement {
   element.type = "button";
   element.textContent = label;
   element.setAttribute("aria-pressed", "false");
-  element.style.cssText = "min-height:34px;padding:6px 10px;background:#20354f;color:#eff6ff;border:1px solid #6680a1;border-radius:5px;cursor:pointer";
+  element.style.cssText = `min-height:34px;padding:6px 10px;background:${BUTTON_BG};color:${BUTTON_TEXT};border:1px solid #6680a1;border-radius:5px;cursor:pointer`;
   return element;
 }
 
@@ -87,9 +92,11 @@ function legendItem(color: string, label: string): HTMLDivElement {
   row.style.cssText = "display:flex;align-items:center;gap:7px";
   const swatch = document.createElement("span");
   swatch.setAttribute("aria-hidden", "true");
-  swatch.style.cssText = `width:11px;height:11px;border-radius:2px;background:${color}`;
+  // Sınırsız koyu uçlar karanlık zeminde kaybolur; açık sınır WCAG 1.4.11 ayırt edilebilirlik zincirini kurar.
+  swatch.style.cssText = `width:11px;height:11px;border-radius:2px;background:${color};border:1px solid ${SWATCH_BORDER}`;
   const text = document.createElement("span");
   text.textContent = label;
+  text.style.color = PANEL_TEXT;
   row.append(swatch, text);
   return row;
 }
