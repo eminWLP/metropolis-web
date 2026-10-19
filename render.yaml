@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: metropolis-web
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build && npm prune --omit=dev
+    startCommand: npm run server
+    healthCheckPath: /health
+    envVars:
+      - key: GAME_HOST
+        value: 0.0.0.0
+      - key: GAME_ALLOW_REMOTE
+        value: "true"
+      - key: GAME_SAME_ORIGIN
+        value: "true"
+      - key: GAME_STATIC_ROOT
+        value: dist
+      - key: NODE_ENV
+        value: production

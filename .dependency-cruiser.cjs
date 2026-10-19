@@ -17,6 +17,13 @@ module.exports = {
       to: { pathNot: "^src/(sim|worker|core|sim-api|config)/" }
     },
     {
+      name: "server-allowed-only",
+      comment: "Yetkili sunucu yalnız sim/core/sim-api ve kayıtlı WebSocket transportuna erişir.",
+      severity: "error",
+      from: { path: "^src/server/" },
+      to: { pathNot: ["^src/(server|sim|core|sim-api)/", "^node_modules/ws/", "^(crypto|http|fs|fs/promises|path)$"] }
+    },
+    {
       name: "surface-allowed-only",
       comment:
         "ui/render/persistence yalnız core, sim-api, kendi katman kardeşleri ve node_modules/three'e erişebilir;" +
